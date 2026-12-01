@@ -1,0 +1,280 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+import {Test} from "forge-std/Test.sol";
+
+import {ENS} from "~src/ENS.sol";
+import {IERC165} from "~src/IStandards.sol";
+import {IExtendedResolver} from "~src/IResolverProfiles.sol";
+import {IRegistry, IOwnedRegistry} from "~src/IRegistry.sol";
+import {LibRegistry} from "~src/LibRegistry.sol";
+import {NameCoder} from "~src/NameCoder.sol";
+
+contract MockRegistry {
+    mapping(string => IRegistry) public subregistries;
+    mapping(string => address) public resolvers;
+    mapping(string => address) public owners;
+    IRegistry parent;
+    string parentLabel;
+    bool public owned;
+    bool public broken;
+
+    function setOwned(bool x) external {
+        owned = x;
+    }
+
+    function setBroken(bool x) external {
+        broken = x;
+    }
+
+    function set(string memory label, IRegistry sub, address resolver, address owner) external {
+        subregistries[label] = sub;
+        resolvers[label] = resolver;
+        owners[label] = owner;
+    }
+
+    function setParent(IRegistry p, string memory label) external {
+        parent = p;
+        parentLabel = label;
+    }
+
+    function getSubregistry(string calldata label) external view returns (IRegistry) {
+        require(!broken, "broken");
+        return subregistries[label];
+    }
+
+    function getResolver(string calldata label) external view returns (address) {
+        require(!broken, "broken");
+        return resolvers[label];
+    }
+
+    function getParent() external view returns (IRegistry, string memory) {
+        require(!broken, "broken");
+        return (parent, parentLabel);
+    }
+
+    function findOwner(string calldata label) external view returns (address) {
+        return owners[label];
+    }
+
+    function supportsInterface(bytes4 x) external view returns (bool) {
+        return x == type(IERC165).interfaceId || (owned && x == type(IOwnedRegistry).interfaceId);
+    }
+}
+
+contract MockExtendedResolver {
+    function supportsInterface(bytes4 x) external pure returns (bool) {
+        return x == type(IERC165).interfaceId || x == type(IExtendedResolver).interfaceId;
+    }
+}
+
+contract MockENSv1 {
+    mapping(bytes32 => address) public resolver;
+
+    function setResolver(bytes32 node, address r) external {
+        resolver[node] = r;
+    }
+}
+
+/// @dev External wrapper so reverts can be caught with `vm.expectRevert`.
+contract LibRegistryHarness {
+    function findResolverV1(ENS registry, bytes memory name) external view returns (address, bytes32, uint256) {
+        return LibRegistry.findResolver(registry, name, 0);
+    }
+
+    function findResolver(IRegistry root, bytes memory name)
+        external
+        view
+        returns (IRegistry, address, bytes32, uint256)
+    {
+        return LibRegistry.findResolver(root, name, 0);
+    }
+
+    function findUnvalidatedResolver(IRegistry root, bytes memory name)
+        external
+        view
+        returns (IRegistry, address, bytes32, uint256)
+    {
+        return LibRegistry.findUnvalidatedResolver(root, name, 0);
+    }
+}
+
+contract LibRegistryTest is Test {
+    LibRegistryHarness h = new LibRegistryHarness();
+
+    MockRegistry root = new MockRegistry();
+    MockRegistry ethReg = new MockRegistry();
+    MockRegistry testReg = new MockRegistry();
+    address extResolver = address(new MockExtendedResolver());
+    address plainResolver = makeAddr("plain");
+    address ownerEth = makeAddr("ownerEth");
+    address ownerTest = makeAddr("ownerTest");
+
+    bytes constant ETH = "\x03eth\x00";
+    bytes constant TEST_ETH = "\x04test\x03eth\x00";
+    bytes constant SUB_TEST_ETH = "\x03sub\x04test\x03eth\x00";
+
+    function setUp() external {
+        // root -> eth -> test
+        root.set("eth", IRegistry(address(ethReg)), extResolver, ownerEth);
+        ethReg.set("test", IRegistry(address(testReg)), address(0), ownerTest);
+        ethReg.setParent(IRegistry(address(root)), "eth");
+        testReg.setParent(IRegistry(address(ethReg)), "test");
+    }
+
+    function _r(MockRegistry r) internal pure returns (IRegistry) {
+        return IRegistry(address(r));
+    }
+
+    ////////////////////////////////////////////////////////////////////////
+    // Token IDs
+    ////////////////////////////////////////////////////////////////////////
+
+    function test_withVersion() external pure {
+        uint256 id = uint256(NameCoder.labelhash("test"));
+        uint256 v7 = LibRegistry.withVersion(id, 7);
+        assertEq(uint32(v7), 7);
+        assertEq(v7 >> 32, id >> 32);
+        assertEq(LibRegistry.withVersion(v7, 0), LibRegistry.withVersion(id, 0));
+        assertEq(LibRegistry.withVersion(v7, 0) >> 32, id >> 32);
+        assertEq(uint32(LibRegistry.withVersion(v7, 0)), 0);
+    }
+
+    ////////////////////////////////////////////////////////////////////////
+    // Resolvers
+    ////////////////////////////////////////////////////////////////////////
+
+    function test_findResolver_exact() external view {
+        (IRegistry exact, address resolver, bytes32 node, uint256 offset) = h.findResolver(_r(root), ETH);
+        assertEq(address(exact), address(ethReg));
+        assertEq(resolver, extResolver);
+        assertEq(node, NameCoder.ETH_NODE);
+        assertEq(offset, 0);
+    }
+
+    function test_findResolver_wildcard() external view {
+        (IRegistry exact, address resolver, bytes32 node, uint256 offset) = h.findResolver(_r(root), SUB_TEST_ETH);
+        assertEq(address(exact), address(0)); // no registry for "sub"
+        assertEq(resolver, extResolver); // inherited from "eth"
+        assertEq(node, NameCoder.namehash(SUB_TEST_ETH, 0));
+        assertEq(offset, 9); // offset of "eth"
+    }
+
+    function test_findResolver_wildcard_requiresExtended() external {
+        root.set("eth", _r(ethReg), plainResolver, ownerEth);
+        (, address resolver,,) = h.findResolver(_r(root), SUB_TEST_ETH);
+        assertEq(resolver, address(0), "invalid");
+        (, resolver,,) = h.findUnvalidatedResolver(_r(root), SUB_TEST_ETH);
+        assertEq(resolver, plainResolver, "unvalidated");
+        (, resolver,,) = h.findResolver(_r(root), ETH);
+        assertEq(resolver, plainResolver, "exact");
+    }
+
+    function test_findResolver_nearestWins() external {
+        testReg.set("sub", IRegistry(address(0)), plainResolver, address(0));
+        (, address resolver,, uint256 offset) = h.findResolver(_r(root), SUB_TEST_ETH);
+        assertEq(resolver, plainResolver);
+        assertEq(offset, 0);
+    }
+
+    function test_findResolver_wrapsRevert() external {
+        ethReg.setBroken(true);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibRegistry.ResolutionError.selector,
+                address(ethReg),
+                abi.encodeWithSignature("Error(string)", "broken")
+            )
+        );
+        h.findResolver(_r(root), TEST_ETH);
+    }
+
+    function test_findResolver_v1() external {
+        MockENSv1 v1 = new MockENSv1();
+        bytes32 ethNode = NameCoder.ETH_NODE;
+        v1.setResolver(ethNode, plainResolver);
+        (address resolver, bytes32 node, uint256 offset) = h.findResolverV1(ENS(address(v1)), SUB_TEST_ETH);
+        assertEq(resolver, plainResolver);
+        assertEq(node, NameCoder.namehash(SUB_TEST_ETH, 0));
+        assertEq(offset, 9);
+
+        bytes32 testNode = NameCoder.namehash(TEST_ETH, 0);
+        v1.setResolver(testNode, extResolver);
+        (resolver,, offset) = h.findResolverV1(ENS(address(v1)), SUB_TEST_ETH);
+        assertEq(resolver, extResolver);
+        assertEq(offset, 4);
+    }
+
+    ////////////////////////////////////////////////////////////////////////
+    // Registries
+    ////////////////////////////////////////////////////////////////////////
+
+    function test_findExactRegistry() external view {
+        assertEq(address(LibRegistry.findExactRegistry(_r(root), hex"00", 0)), address(root));
+        assertEq(address(LibRegistry.findExactRegistry(_r(root), TEST_ETH, 0)), address(testReg));
+        assertEq(address(LibRegistry.findExactRegistry(_r(root), SUB_TEST_ETH, 0)), address(0));
+    }
+
+    function test_findNearestRegistry() external view {
+        (IRegistry registry, uint256 offset) = LibRegistry.findNearestRegistry(_r(root), SUB_TEST_ETH, 0);
+        assertEq(address(registry), address(testReg));
+        assertEq(offset, 4);
+    }
+
+    function test_findParentRegistry() external view {
+        assertEq(address(LibRegistry.findParentRegistry(_r(root), TEST_ETH, 0)), address(ethReg));
+        assertEq(address(LibRegistry.findParentRegistry(_r(root), ETH, 0)), address(root));
+        assertEq(address(LibRegistry.findParentRegistry(_r(root), hex"00", 0)), address(0));
+    }
+
+    function test_findRegistries() external view {
+        IRegistry[] memory v = LibRegistry.findRegistries(_r(root), SUB_TEST_ETH, 0);
+        assertEq(v.length, 4);
+        assertEq(address(v[0]), address(0));
+        assertEq(address(v[1]), address(testReg));
+        assertEq(address(v[2]), address(ethReg));
+        assertEq(address(v[3]), address(root));
+    }
+
+    function test_findCanonicalName() external view {
+        assertEq(LibRegistry.findCanonicalName(_r(root), _r(root)), hex"00");
+        assertEq(LibRegistry.findCanonicalName(_r(root), _r(testReg)), TEST_ETH);
+        assertEq(LibRegistry.findCanonicalName(_r(root), IRegistry(address(0))), "");
+    }
+
+    function test_findCanonicalName_wrongChild() external {
+        MockRegistry imposter = new MockRegistry();
+        imposter.setParent(_r(ethReg), "test"); // claims test.eth but eth -> testReg
+        assertEq(LibRegistry.findCanonicalName(_r(root), _r(imposter)), "");
+    }
+
+    function test_findCanonicalRegistry() external {
+        assertEq(address(LibRegistry.findCanonicalRegistry(_r(root), TEST_ETH)), address(testReg));
+        testReg.setParent(IRegistry(address(0)), "");
+        assertEq(address(LibRegistry.findCanonicalRegistry(_r(root), TEST_ETH)), address(0));
+    }
+
+    ////////////////////////////////////////////////////////////////////////
+    // Owners
+    ////////////////////////////////////////////////////////////////////////
+
+    function test_findOwner_requiresOwnedRegistry() external view {
+        assertEq(LibRegistry.findExactOwner(_r(root), ETH, 0), address(0));
+    }
+
+    function test_findExactOwner() external {
+        root.setOwned(true);
+        ethReg.setOwned(true);
+        assertEq(LibRegistry.findExactOwner(_r(root), ETH, 0), ownerEth);
+        assertEq(LibRegistry.findExactOwner(_r(root), TEST_ETH, 0), ownerTest);
+        assertEq(LibRegistry.findExactOwner(_r(root), SUB_TEST_ETH, 0), address(0));
+    }
+
+    function test_findNearestOwner() external {
+        root.setOwned(true);
+        ethReg.setOwned(true);
+        (address owner, uint256 offset) = LibRegistry.findNearestOwner(_r(root), SUB_TEST_ETH, 0);
+        assertEq(owner, ownerTest);
+        assertEq(offset, 4);
+    }
+}
