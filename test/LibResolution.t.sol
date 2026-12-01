@@ -127,23 +127,6 @@ contract LibResolutionTest is Test {
     }
 
     ////////////////////////////////////////////////////////////////////////
-    // Deployments
-    ////////////////////////////////////////////////////////////////////////
-
-    function test_ENSV1() external pure {
-        assertEq(address(LibResolution.ENSV1), 0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e);
-    }
-
-    function test_ENSV2_byChain() external {
-        vm.chainId(1);
-        assertEq(address(LibResolution.rootRegistry()), address(LibResolution.ENSV2_MAINNET), "mainnet");
-        vm.chainId(11155111);
-        assertEq(address(LibResolution.rootRegistry()), address(LibResolution.ENSV2_SEPOLIA), "sepolia");
-        vm.chainId(31337);
-        assertEq(address(LibResolution.rootRegistry()), address(0), "unknown");
-    }
-
-    ////////////////////////////////////////////////////////////////////////
     // Token IDs
     ////////////////////////////////////////////////////////////////////////
 

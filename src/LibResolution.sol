@@ -7,11 +7,11 @@ import {IRegistry, IOwnedRegistry} from "./IRegistry.sol";
 import {LibIntrospection} from "./LibIntrospection.sol";
 import {NameCoder} from "./NameCoder.sol";
 
-/// @dev ENS deployments and traversal helpers for the ENS registry tree — resolver lookup, registry
+/// @dev Traversal helpers for the ENS registry tree — resolver lookup, registry
 ///      discovery, canonical name construction, and ancestry enumeration.
 ///
-///      Traversal functions always take the registry as a parameter; the deployment constants are
-///      only defaults, eg. `LibResolution.findResolver(LibResolution.rootRegistry(), name, 0)`.
+///      Traversal functions always take the registry as a parameter.
+///      Deployment addresses live in `ENS.sol`, eg. `LibResolution.findResolver(ENSV2(), name, 0)`.
 ///
 ///      ENSv2: port of ensdomains/contracts-v2#post-audit-2
 ///             `contracts/src/universalResolver/libraries/LibResolution.sol` (formerly `LibRegistry`).
@@ -27,28 +27,6 @@ library LibResolution {
     /// @notice `registry` reverted `errorData`.
     /// @dev Error selector: `0x4e8547e9`
     error ResolutionError(IRegistry registry, bytes errorData);
-
-    ////////////////////////////////////////////////////////////////////////
-    // Deployments
-    ////////////////////////////////////////////////////////////////////////
-
-    /// @dev The ENSv1 registry. Same address on mainnet and all testnets.
-    IRegistryV1 internal constant ENSV1 = IRegistryV1(0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e);
-
-    /// @dev The ENSv2 root registry on mainnet (chain 1).
-    IRegistry internal constant ENSV2_MAINNET = IRegistry(0x2553c09bE6447BeFfdB86FA622ad41fB8f77A91e);
-
-    /// @dev The ENSv2 root registry on Sepolia (chain 11155111).
-    IRegistry internal constant ENSV2_SEPOLIA = IRegistry(0xB458D6a3a77919449d03e7A6903C26827c1eC43f);
-
-    /// @dev The ENSv2 root registry for the current chain, or null if unknown.
-    ///      Prefer accepting the root as a constructor argument and using this only as a default,
-    ///      so forks, devnets, and redeploys work without a library update.
-    function rootRegistry() internal view returns (IRegistry) {
-        if (block.chainid == 1) return ENSV2_MAINNET;
-        if (block.chainid == 11155111) return ENSV2_SEPOLIA;
-        return IRegistry(address(0));
-    }
 
     ////////////////////////////////////////////////////////////////////////
     // ENSv2: Token IDs (from LibLabel)

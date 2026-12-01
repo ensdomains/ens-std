@@ -6,7 +6,6 @@ import {Test, console} from "forge-std/Test.sol";
 import {NameCoder} from "../../src/NameCoder.sol";
 import {LibResolution} from "../../src/LibResolution.sol";
 import {IRegistry} from "../../src/IRegistry.sol";
-import {LibResolutionRecursive, NameCoderRecursive} from "../reference/LibResolutionRecursive.sol";
 
 contract ChainRegistry {
     // every label resolves to itself as subregistry; resolver set on every label
@@ -37,14 +36,6 @@ contract BenchHarness {
     function decode(bytes memory dns) external pure returns (string memory) {
         return NameCoder.decode(dns);
     }
-
-    function namehashRecursive(bytes memory name) external pure returns (bytes32) {
-        return NameCoderRecursive.namehash(name, 0);
-    }
-
-    function findResolverRecursive(IRegistry root, bytes memory name) external view returns (address r) {
-        (, r,,) = LibResolutionRecursive.findResolver(root, name, 0);
-    }
 }
 
 /// @dev Run with `forge test --mc BenchTest -vv` to print gas usage.
@@ -70,10 +61,7 @@ contract BenchTest is Test {
             uint256 g = gasleft();
             h.namehash(name);
             g -= gasleft();
-            uint256 g0 = gasleft();
-            h.namehashRecursive(name);
-            g0 -= gasleft();
-            console.log("namehash labels=%s iterative=%s recursive=%s", sizes[i], g, g0);
+            console.log("namehash labels=%s gas=%s", sizes[i], g);
         }
     }
 
@@ -84,10 +72,7 @@ contract BenchTest is Test {
             uint256 g = gasleft();
             h.findResolver(chain, name);
             g -= gasleft();
-            uint256 g0 = gasleft();
-            h.findResolverRecursive(chain, name);
-            g0 -= gasleft();
-            console.log("findResolver labels=%s iterative=%s recursive=%s", sizes[i], g, g0);
+            console.log("findResolver labels=%s gas=%s", sizes[i], g);
         }
     }
 

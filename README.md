@@ -1,4 +1,4 @@
-# ens-core
+# ens-std
 
 Dependency-free Solidity interfaces and core libraries for **ENSv1** and **ENSv2**.
 
@@ -6,7 +6,7 @@ Everything in `src/` imports only from `src/` — no OpenZeppelin, no `@ensdomai
 One import gives you everything:
 
 ```solidity
-import {LibResolution, NameCoder, IRegistry, ITextResolver} from "ens-core/ENS.sol";
+import {ENSV2, LibResolution, NameCoder, IRegistry, ITextResolver} from "ens-std/ENS.sol";
 ```
 
 ## Sources
@@ -20,7 +20,7 @@ import {LibResolution, NameCoder, IRegistry, ITextResolver} from "ens-core/ENS.s
 
 | File | Contents |
 | --- | --- |
-| `ENS.sol` | Umbrella: imports every file below |
+| `ENS.sol` | Umbrella: imports every file below, and declares the deployment addresses (`ENSV1`, `ENSV2_MAINNET`, `ENSV2_SEPOLIA`, `ENSV2()`) |
 | `IResolverProfiles.sol` | Every resolver profile: v1/shared getters (`IAddrResolver`, `IAddressResolver`, `ITextResolver`, `IContentHashResolver`, `IABIResolver`, `IPubkeyResolver`, `INameResolver`, `IInterfaceResolver`, `IDataResolver`, `IDNS*`, …), `IExtendedResolver`, `ICompositeResolver`, `IVerifiableResolver`, `IMulticallable`, `ResolverFeatures`, and v2 name-based setters (`IAddressSetter`, `ITextSetter`, …) |
 | `IRegistry.sol` | Every v2 registry profile: `IRegistry`, `IRegistryEvents`, `IOwnedRegistry`, `ITemporalRegistry`, `ITokenizedRegistry`, `IStandardRegistry`, `IPermissionedRegistry`, `IWrapperRegistry`, `IRegistryURIRenderer`, `IERC1155Singleton`, `RegistryRolesLib` |
 | `IPermissionedResolver.sol` | v2 `IRecordResolver`, `IPermissionedResolver`, initializer, `PermissionedResolverLib` roles |
@@ -28,7 +28,7 @@ import {LibResolution, NameCoder, IRegistry, ITextResolver} from "ens-core/ENS.s
 | `IRegistryV1.sol` | v1 registry (`IRegistryV1`, upstream `ENS`) |
 | `IStandards.sol` | ABI-identical `IERC165`, `IERC1155`, `IERC1155MetadataURI`, `IERC7996` |
 | `NameCoder.sol` | Standalone DNS-encoding library: `encode`/`decode`, `namehash`, `labelhash`, `childhash`, `labelOffsets` cursor (uses `mcopy`) |
-| `LibResolution.sol` | Deployment addresses (`ENSV1`, `ENSV2_*`, `rootRegistry()`), iterative v2 registry traversal (port of upstream `LibResolution`, formerly `LibRegistry`), `withVersion` (from `LibLabel`), and v1 `findResolver(IRegistryV1, …)` |
+| `LibResolution.sol` | Iterative v2 registry traversal (port of upstream `LibResolution`, formerly `LibRegistry`), `withVersion` (from `LibLabel`), and v1 `findResolver(IRegistryV1, …)` |
 | `LibIntrospection.sol` | Non-reverting ERC-165 `supportsInterface` / ERC-7996 `supportsFeature` checks |
 
 ## Requirements
@@ -44,30 +44,32 @@ Import individual files to use the interfaces with an older compiler.
 ## Usage
 
 ```bash
-forge install <org>/ens-core
+forge install ensdomains/ens-std
 ```
 
-Foundry auto-remaps `ens-core/` to `lib/ens-core/src/`, so no `remappings.txt` is needed:
+Foundry auto-remaps `ens-std/` to `lib/ens-std/src/`, so no `remappings.txt` is needed:
 
 ```solidity
-import {LibResolution, NameCoder, IRegistry} from "ens-core/ENS.sol"; // everything
-import {IRegistry} from "ens-core/IRegistry.sol"; // or a single file
+import {LibResolution, NameCoder, IRegistry} from "ens-std/ENS.sol"; // everything
+import {IRegistry} from "ens-std/IRegistry.sol"; // or a single file
 ```
 
 ## Deployments
 
 | | Address |
 | --- | --- |
-| `LibResolution.ENSV1` | `0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e` (mainnet and all testnets) |
-| `LibResolution.ENSV2_MAINNET` | `0x2553c09bE6447BeFfdB86FA622ad41fB8f77A91e` |
-| `LibResolution.ENSV2_SEPOLIA` | `0xB458D6a3a77919449d03e7A6903C26827c1eC43f` |
+| `ENSV1` | `0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e` (mainnet and all testnets) |
+| `ENSV2_MAINNET` | `0x2553c09bE6447BeFfdB86FA622ad41fB8f77A91e` |
+| `ENSV2_SEPOLIA` | `0xB458D6a3a77919449d03e7A6903C26827c1eC43f` |
 
-`LibResolution.rootRegistry()` picks the v2 root by `block.chainid` (null if unknown). Traversal functions always take the
+These are free constants and a free function in `ENS.sol`, imported by name: `import {ENSV1, ENSV2} from "ens-std/ENS.sol";`.
+
+`ENSV2()` picks the v2 root by `block.chainid` (null if unknown). Traversal functions always take the
 registry as a parameter, so prefer accepting it as a constructor argument and using these as defaults:
 
 ```solidity
 constructor(IRegistry root) {
-    ROOT = address(root) == address(0) ? LibResolution.rootRegistry() : root;
+    ROOT = address(root) == address(0) ? ENSV2() : root;
 }
 ```
 
@@ -87,7 +89,7 @@ for (uint256 i = v.length; i > 0; ) {
 ```
 
 This has no recursion depth limit and is cheaper than the recursive upstream implementation
-(`namehash` of 100 labels: ~50.6k vs ~59.5k gas; see `test/bench/`).
+(`namehash` of 100 labels: ~50.6k vs ~59.5k gas).
 
 ## Development
 
@@ -97,6 +99,6 @@ forge test
 ```
 
 - `test/InterfaceIds.t.sol` asserts every documented `Interface selector` in `src/` matches the compiled `type(I).interfaceId`.
-- `test/Differential.t.sol` fuzzes the iterative `NameCoder` / `LibResolution` against the recursive reference in `test/reference/`.
+- `test/LibResolutionFuzz.t.sol` fuzzes every `LibResolution` lookup over random names and random registry trees, against a plain-loop specification.
 - `test/Umbrella.t.sol` checks that `ENS.sol` imports every file in `src/`.
 - `forge test --mc BenchTest -vv` prints gas and depth comparisons.

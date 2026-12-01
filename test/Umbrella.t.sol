@@ -22,13 +22,17 @@ import {
     IRegistryV1,
     LibIntrospection,
     NameCoder,
-    LibResolution
+    LibResolution,
+    ENSV1,
+    ENSV2,
+    ENSV2_MAINNET,
+    ENSV2_SEPOLIA
 } from "../src/ENS.sol";
 
 contract UmbrellaTest is Test {
     function test_umbrella() external view {
         assertEq(type(IERC165).interfaceId, bytes4(0x01ffc9a7));
-        assertEq(address(LibResolution.ENSV1), 0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e);
+        assertEq(LibResolution.withVersion(1 << 32, 7), (1 << 32) | 7);
         assertEq(NameCoder.namehash(NameCoder.encode("eth"), 0), NameCoder.ETH_NODE);
         assertEq(RegistryRolesLib.ROLE_REGISTRAR, 1);
         assertEq(PermissionedResolverLib.ROLE_SET_ADDRESS, 1);
@@ -43,6 +47,21 @@ contract UmbrellaTest is Test {
                         ^ type(IPermissionedResolver).interfaceId ^ type(IRegistryV1).interfaceId) != 0
         );
         assertFalse(LibIntrospection.supportsERC165(address(0)));
+    }
+
+    function test_ENSV1() external pure {
+        assertEq(address(ENSV1), 0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e);
+    }
+
+    function test_ENSV2_byChain() external {
+        vm.chainId(1);
+        assertEq(address(ENSV2()), address(ENSV2_MAINNET), "mainnet");
+        assertEq(address(ENSV2_MAINNET), 0x2553c09bE6447BeFfdB86FA622ad41fB8f77A91e);
+        vm.chainId(11155111);
+        assertEq(address(ENSV2()), address(ENSV2_SEPOLIA), "sepolia");
+        assertEq(address(ENSV2_SEPOLIA), 0xB458D6a3a77919449d03e7A6903C26827c1eC43f);
+        vm.chainId(31337);
+        assertEq(address(ENSV2()), address(0), "unknown");
     }
 
     /// @dev Every `src/*.sol` file must be imported by the umbrella.
