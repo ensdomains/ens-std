@@ -18,3 +18,6 @@ docs/
 .env
 .env.*
 !.env.example
+
+# Upstream sources fetched by tools/check-upstream.py
+.upstream/

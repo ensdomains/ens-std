@@ -15,6 +15,10 @@ import {ENSV2, LibResolution, NameCoder, IRegistry, ITextResolver} from "ens-std
 | --- | --- | --- |
 | [ensdomains/contracts-v2](https://github.com/ensdomains/contracts-v2) | `post-audit-2` | `b2a640d` |
 | [ensdomains/ens-contracts](https://github.com/ensdomains/ens-contracts) | `staging` | `e2287fc` |
+| [OpenZeppelin/openzeppelin-contracts](https://github.com/OpenZeppelin/openzeppelin-contracts) | submodule of `contracts-v2` | `e4f7021` |
+
+`python3 tools/check-upstream.py` verifies that every mirrored interface, error, event, and constant
+matches these commits exactly (it also runs in CI). See [AGENTS.md](AGENTS.md) for the intentional differences.
 
 ## Layout
 
@@ -27,7 +31,7 @@ import {ENSV2, LibResolution, NameCoder, IRegistry, ITextResolver} from "ens-std
 | `IEnhancedAccessControl.sol` | v2 EAC interface, `Grant`, `EACBaseRolesLib` |
 | `IRegistryV1.sol` | v1 registry (`IRegistryV1`, upstream `ENS`) |
 | `IStandards.sol` | ABI-identical `IERC165`, `IERC1155`, `IERC1155MetadataURI`, `IERC7996` |
-| `NameCoder.sol` | Standalone DNS-encoding library: `encode`/`decode`, `namehash`, `labelhash`, `childhash`, `labelOffsets` cursor (uses `mcopy`) |
+| `NameCoder.sol` | Standalone DNS-encoding library: `encode`/`decode`, `namehash`, `labelhash`, `childhash`, `countCodepoints`, `labelOffsets` cursor (uses `mcopy`) |
 | `LibResolution.sol` | Iterative v2 registry traversal (port of upstream `LibResolution`, formerly `LibRegistry`), `withVersion` (from `LibLabel`), and v1 `findResolver(IRegistryV1, …)` |
 | `LibIntrospection.sol` | Non-reverting ERC-165 `supportsInterface` / ERC-7996 `supportsFeature` checks |
 
@@ -102,3 +106,4 @@ forge test
 - `test/LibResolutionFuzz.t.sol` fuzzes every `LibResolution` lookup over random names and random registry trees, against a plain-loop specification.
 - `test/Umbrella.t.sol` checks that `ENS.sol` imports every file in `src/`.
 - `forge test --mc BenchTest -vv` prints gas and depth comparisons.
+- `python3 tools/check-upstream.py` checks the mirror against the pinned upstream commits.

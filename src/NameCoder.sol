@@ -145,6 +145,36 @@ library NameCoder {
         return _scan(name, offset, 0);
     }
 
+    /// @dev Count the Unicode codepoints in `label`, eg. for minimum-length checks and pricing.
+    ///      Identical to ensdomains/ens-contracts `StringUtils.strlen()`, including for invalid UTF-8:
+    ///      each lead byte skips 1-6 bytes (`<0x80`: 1, `<0xE0`: 2, `<0xF0`: 3, `<0xF8`: 4, `<0xFC`: 5, else 6)
+    ///      and a truncated final sequence still counts as one codepoint. No UTF-8 validation is performed.
+    ///      Counts codepoints, not visible characters: "👨‍👩‍👧" is 5.
+    ///      * `countCodepoints("abc") = 3`
+    ///      * `countCodepoints("é") = 1`
+    ///      * `countCodepoints("") = 0`
+    ///
+    /// @param label The string to measure.
+    ///
+    /// @return count The number of codepoints.
+    function countCodepoints(string memory label) internal pure returns (uint256 count) {
+        assembly {
+            let p := add(label, 32)
+            let end := add(p, mload(label))
+            for {} lt(p, end) { count := add(count, 1) } {
+                let b := byte(0, mload(p))
+                // 1 + number of thresholds reached
+                p := add(
+                    p,
+                    add(
+                        add(add(1, iszero(lt(b, 0x80))), add(iszero(lt(b, 0xe0)), iszero(lt(b, 0xf0)))),
+                        add(iszero(lt(b, 0xf8)), iszero(lt(b, 0xfc)))
+                    )
+                )
+            }
+        }
+    }
+
     /// @dev Reads first label from a DNS-encoded name.
     ///      Reverts `DNSDecodingFailed`.
     ///      Reverts `LabelIsEmpty` if the label was empty.

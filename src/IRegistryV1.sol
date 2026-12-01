@@ -4,6 +4,7 @@ pragma solidity >=0.8.4;
 /// @dev ENSv1 registry (upstream name: `ENS`).
 ///      Source: ensdomains/ens-contracts#staging `contracts/registry/ENS.sol`.
 
+/// @dev Interface selector: `0x6990ff78`
 interface IRegistryV1 {
     // Logged when the owner of a node assigns a new owner to a subnode.
     event NewOwner(bytes32 indexed node, bytes32 indexed label, address owner);

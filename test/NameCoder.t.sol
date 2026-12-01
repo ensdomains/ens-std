@@ -325,6 +325,57 @@ contract NameCoderTest is Test {
         assertEq(a, "abc");
     }
 
+    /// @dev Reference: ensdomains/ens-contracts `StringUtils.strlen()` (verbatim logic).
+    function refStrlen(string memory s) public pure returns (uint256) {
+        uint256 len;
+        uint256 i = 0;
+        uint256 bytelength = bytes(s).length;
+        for (len = 0; i < bytelength; len++) {
+            bytes1 b = bytes(s)[i];
+            if (b < 0x80) {
+                i += 1;
+            } else if (b < 0xE0) {
+                i += 2;
+            } else if (b < 0xF0) {
+                i += 3;
+            } else if (b < 0xF8) {
+                i += 4;
+            } else if (b < 0xFC) {
+                i += 5;
+            } else {
+                i += 6;
+            }
+        }
+        return len;
+    }
+
+    function test_countCodepoints() external pure {
+        assertEq(NameCoder.countCodepoints(""), 0);
+        assertEq(NameCoder.countCodepoints("abc"), 3);
+        assertEq(NameCoder.countCodepoints(unicode"é"), 1); // 2 bytes
+        assertEq(NameCoder.countCodepoints(unicode"€"), 1); // 3 bytes
+        assertEq(NameCoder.countCodepoints(unicode"😀"), 1); // 4 bytes
+        assertEq(NameCoder.countCodepoints(unicode"👨‍👩‍👧"), 5); // ZWJ sequence
+        assertEq(NameCoder.countCodepoints(unicode"ab😀c"), 4);
+        assertEq(NameCoder.countCodepoints(string(bytes(hex"80808080"))), 2); // invalid: matches strlen
+        assertEq(NameCoder.countCodepoints(string(bytes(hex"61f0"))), 2); // truncated final sequence
+    }
+
+    /// @dev Must equal upstream `strlen()` for any bytes, valid UTF-8 or not.
+    function testFuzz_countCodepoints_matchesStrlen(bytes memory v) external pure {
+        assertEq(NameCoder.countCodepoints(string(v)), refStrlen(string(v)));
+    }
+
+    /// @dev Bias towards lead bytes near the thresholds.
+    function testFuzz_countCodepoints_thresholds(uint8[16] memory bs) external pure {
+        bytes memory v = new bytes(16);
+        uint8[10] memory edges = [0x7f, 0x80, 0xdf, 0xe0, 0xef, 0xf0, 0xf7, 0xf8, 0xfb, 0xfc];
+        for (uint256 i; i < 16; i++) {
+            v[i] = bytes1(bs[i] % 2 == 0 ? edges[bs[i] % 10] : bs[i]);
+        }
+        assertEq(NameCoder.countCodepoints(string(v)), refStrlen(string(v)));
+    }
+
     function test_labelhash() external pure {
         assertEq(NameCoder.labelhash("eth"), keccak256("eth"));
         assertEq(NameCoder.labelhash(""), keccak256(""));

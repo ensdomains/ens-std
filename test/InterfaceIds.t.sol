@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {Test} from "forge-std/Test.sol";
+import {IRegistryV1} from "../src/IRegistryV1.sol";
 
 import {IEnhancedAccessControl, IEACGrantInitializable} from "../src/IEnhancedAccessControl.sol";
 import {
@@ -241,5 +242,9 @@ contract InterfaceIdsTest is Test {
 
     function test_IERC7996() external pure {
         assertEq(type(IERC7996).interfaceId, bytes4(0x582de3e7));
+    }
+
+    function test_IRegistryV1() external pure {
+        assertEq(type(IRegistryV1).interfaceId, bytes4(0x6990ff78));
     }
 }

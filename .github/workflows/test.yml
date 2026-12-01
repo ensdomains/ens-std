@@ -33,3 +33,19 @@ jobs:
 
       - name: Run Forge tests
         run: forge test -vvv
+
+  upstream:
+    name: Mirrors upstream
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+
+      - name: Check interfaces, errors, and constants against pinned upstream commits
+        run: python3 tools/check-upstream.py
