@@ -89,14 +89,6 @@ contract LibResolutionHarness {
     {
         return LibResolution.findResolver(root, name, 0);
     }
-
-    function findUnvalidatedResolver(IRegistry root, bytes memory name)
-        external
-        view
-        returns (IRegistry, address, bytes32, uint256)
-    {
-        return LibResolution.findUnvalidatedResolver(root, name, 0);
-    }
 }
 
 contract LibResolutionTest is Test {
@@ -162,10 +154,9 @@ contract LibResolutionTest is Test {
 
     function test_findResolver_wildcard_requiresExtended() external {
         root.set("eth", _r(ethReg), plainResolver, ownerEth);
-        (, address resolver,,) = h.findResolver(_r(root), SUB_TEST_ETH);
+        (, address resolver,, uint256 offset) = h.findResolver(_r(root), SUB_TEST_ETH);
         assertEq(resolver, address(0), "invalid");
-        (, resolver,,) = h.findUnvalidatedResolver(_r(root), SUB_TEST_ETH);
-        assertEq(resolver, plainResolver, "unvalidated");
+        assertEq(offset, 9, "offset still reported");
         (, resolver,,) = h.findResolver(_r(root), ETH);
         assertEq(resolver, plainResolver, "exact");
     }
@@ -193,15 +184,21 @@ contract LibResolutionTest is Test {
         MockENSv1 v1 = new MockENSv1();
         bytes32 ethNode = NameCoder.ETH_NODE;
         v1.setResolver(ethNode, plainResolver);
-        (address resolver, bytes32 node, uint256 offset) = h.findResolverV1(IRegistryV1(address(v1)), SUB_TEST_ETH);
-        assertEq(resolver, plainResolver);
+        (address resolver, bytes32 node, uint256 offset) = h.findResolverV1(IRegistryV1(address(v1)), ETH);
+        assertEq(resolver, plainResolver, "exact");
+        assertEq(node, NameCoder.ETH_NODE);
+        assertEq(offset, 0);
+
+        // ENSIP-10: a non-extended resolver above the leaf is invalid
+        (resolver, node, offset) = h.findResolverV1(IRegistryV1(address(v1)), SUB_TEST_ETH);
+        assertEq(resolver, address(0), "invalid wildcard");
         assertEq(node, NameCoder.namehash(SUB_TEST_ETH, 0));
         assertEq(offset, 9);
 
         bytes32 testNode = NameCoder.namehash(TEST_ETH, 0);
         v1.setResolver(testNode, extResolver);
         (resolver,, offset) = h.findResolverV1(IRegistryV1(address(v1)), SUB_TEST_ETH);
-        assertEq(resolver, extResolver);
+        assertEq(resolver, extResolver, "extended wildcard");
         assertEq(offset, 4);
     }
 

@@ -74,14 +74,21 @@ contract FuzzRegistry {
 
 contract FuzzENSV1 {
     uint256 public seed;
+    address immutable extended;
+
+    constructor(address ext) {
+        extended = ext;
+    }
 
     function setSeed(uint256 s) external {
         seed = s;
     }
 
+    /// @dev 2/3 null, 1/6 an EOA, 1/6 an extended resolver.
     function resolver(bytes32 node) external view returns (address) {
         uint256 h = uint256(keccak256(abi.encode(seed, node)));
-        return h % 3 == 0 ? address(uint160(h)) : address(0);
+        if (h % 3 != 0) return address(0);
+        return h % 2 == 0 ? address(uint160(h)) : extended;
     }
 }
 
@@ -89,12 +96,13 @@ contract FuzzENSV1 {
 ///      compute the expected answer with plain loops that query the mocks directly, then compare.
 contract LibResolutionFuzzTest is Test {
     FuzzWorld world = new FuzzWorld();
-    FuzzENSV1 ensV1 = new FuzzENSV1();
+    FuzzENSV1 ensV1;
 
     function setUp() external {
         for (uint256 i; i < 4; i++) {
             world.add(new FuzzRegistry(world));
         }
+        ensV1 = new FuzzENSV1(address(world.pool(0))); // pool members are extended resolvers
     }
 
     ////////////////////////////////////////////////////////////////////////
@@ -218,17 +226,10 @@ contract LibResolutionFuzzTest is Test {
         }
         bytes32 node = NameCoder.namehash(name, offset);
 
-        (IRegistry exact, address res, bytes32 got, uint256 off) =
-            LibResolution.findUnvalidatedResolver(root, name, offset);
-        assertEq(address(exact), address(anc[0]), "unvalidated.exactRegistry");
-        assertEq(res, resolver, "unvalidated.resolver");
-        assertEq(got, node, "unvalidated.node");
-        assertEq(off, foundOffset, "unvalidated.offset");
-
         // ENSIP-10: a resolver found above the leaf must be an extended resolver
         address valid =
             foundOffset == offset || _supports(resolver, type(IExtendedResolver).interfaceId) ? resolver : address(0);
-        (exact, res, got, off) = LibResolution.findResolver(root, name, offset);
+        (IRegistry exact, address res, bytes32 got, uint256 off) = LibResolution.findResolver(root, name, offset);
         assertEq(address(exact), address(anc[0]), "findResolver.exactRegistry");
         assertEq(res, valid, "findResolver.resolver");
         assertEq(got, node, "findResolver.node");
@@ -278,8 +279,13 @@ contract LibResolutionFuzzTest is Test {
             }
         }
 
+        // ENSIP-10: a resolver found above the leaf must be an extended resolver
+        address valid = resolverOffset == offset || _supports(resolver, type(IExtendedResolver).interfaceId)
+            ? resolver
+            : address(0);
+
         (address res, bytes32 node, uint256 off) = LibResolution.findResolver(IRegistryV1(address(ensV1)), name, offset);
-        assertEq(res, resolver, "resolver");
+        assertEq(res, valid, "resolver");
         assertEq(node, NameCoder.namehash(name, offset), "node");
         assertEq(off, resolverOffset, "offset");
     }

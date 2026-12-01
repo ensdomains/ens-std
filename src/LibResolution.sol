@@ -47,15 +47,30 @@ library LibResolution {
     }
 
     ////////////////////////////////////////////////////////////////////////
+    // ENSIP-10
+    ////////////////////////////////////////////////////////////////////////
+
+    /// @dev Check resolver for validity according to ENSIP-10:
+    ///      a resolver found above the leaf (wildcard) must support `IExtendedResolver`.
+    /// @param resolver The resolver to check.
+    /// @param foundAtLeaf `true` if resolver was found for the complete name.
+    /// @return Same resolver or null if not valid.
+    function validateResolver(address resolver, bool foundAtLeaf) internal view returns (address) {
+        return foundAtLeaf || LibIntrospection.supportsInterfaceUnchecked(resolver, type(IExtendedResolver).interfaceId)
+            ? resolver
+            : address(0);
+    }
+
+    ////////////////////////////////////////////////////////////////////////
     // ENSv1
     ////////////////////////////////////////////////////////////////////////
 
-    /// @notice Find the resolver for `name[offset:]` in the ENSv1 registry.
+    /// @notice Find the valid resolver for `name[offset:]` in the ENSv1 registry.
     /// @dev Reverts `DNSDecodingFailed`.
     /// @param registry The ENSv1 registry.
     /// @param name The DNS-encoded name to search.
     /// @param offset The offset into `name` to begin the search.
-    /// @return resolver The resolver, or null if not found.
+    /// @return resolver The resolver, or null if not found or not valid (see `validateResolver()`).
     /// @return node The namehash of `name[offset:]`.
     /// @return resolverOffset The offset into `name` corresponding to `resolver`.
     function findResolver(IRegistryV1 registry, bytes memory name, uint256 offset)
@@ -73,6 +88,9 @@ library LibResolution {
                 resolver = res;
                 resolverOffset = off;
             }
+        }
+        if (resolver != address(0)) {
+            resolver = validateResolver(resolver, resolverOffset == offset);
         }
     }
 
@@ -123,42 +141,15 @@ library LibResolution {
     // ENSv2: Resolvers
     ////////////////////////////////////////////////////////////////////////
 
-    /// @dev Find the valid resolver address for `name[offset:]`.
+    /// @dev Find the valid resolver for `name[offset:]` in the ENSv2 registry tree.
     /// @param root The root ENS registry.
     /// @param name The DNS-encoded name to search.
     /// @param offset The offset into `name` to begin the search.
     /// @return exactRegistry The exact registry or null if not exact.
-    /// @return resolver The resolver or null if not found.
+    /// @return resolver The resolver, or null if not found or not valid (see `validateResolver()`).
     /// @return node The namehash of `name[offset:]`.
     /// @return foundOffset The offset into `name` corresponding to `resolver`.
     function findResolver(IRegistry root, bytes memory name, uint256 offset)
-        internal
-        view
-        returns (IRegistry exactRegistry, address resolver, bytes32 node, uint256 foundOffset)
-    {
-        (exactRegistry, resolver, node, foundOffset) = findUnvalidatedResolver(root, name, offset);
-        resolver = validateResolver(resolver, foundOffset == offset);
-    }
-
-    /// @dev Check resolver for validity according to ENSIP-10.
-    /// @param resolver The resolver to check.
-    /// @param foundAtLeaf `true` if resolver was found for the complete name.
-    /// @return Same resolver or null if not valid.
-    function validateResolver(address resolver, bool foundAtLeaf) internal view returns (address) {
-        return foundAtLeaf || LibIntrospection.supportsInterfaceUnchecked(resolver, type(IExtendedResolver).interfaceId)
-            ? resolver
-            : address(0);
-    }
-
-    /// @dev Find the resolver address for `name[offset:]`.
-    /// @param root The root ENS registry.
-    /// @param name The DNS-encoded name to search.
-    /// @param offset The offset into `name` to begin the search.
-    /// @return exactRegistry The exact registry or null if not exact.
-    /// @return resolver The resolver or null if not found.
-    /// @return node The namehash of `name[offset:]`.
-    /// @return foundOffset The offset into `name` corresponding to `resolver`.
-    function findUnvalidatedResolver(IRegistry root, bytes memory name, uint256 offset)
         internal
         view
         returns (IRegistry exactRegistry, address resolver, bytes32 node, uint256 foundOffset)
@@ -183,6 +174,9 @@ library LibResolution {
                 labelHash = NameCoder.labelhashAt(name, off);
             }
             node = NameCoder.childhash(node, labelHash); // update namehash
+        }
+        if (resolver != address(0)) {
+            resolver = validateResolver(resolver, foundOffset == offset);
         }
     }
 
