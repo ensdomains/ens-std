@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.13;
 
-/// @dev ENSv1 registry.
+/// @dev ENSv1 registry (upstream name: `ENS`).
 ///      Source: ensdomains/ens-contracts#staging `contracts/registry/ENS.sol`.
 
-interface ENS {
+interface IRegistryV1 {
     // Logged when the owner of a node assigns a new owner to a subnode.
     event NewOwner(bytes32 indexed node, bytes32 indexed label, address owner);
 

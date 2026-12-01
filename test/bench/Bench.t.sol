@@ -4,9 +4,9 @@ pragma solidity ^0.8.24;
 import {Test, console} from "forge-std/Test.sol";
 
 import {NameCoder} from "~src/NameCoder.sol";
-import {LibRegistry} from "~src/LibRegistry.sol";
+import {LibENS} from "~src/LibENS.sol";
 import {IRegistry} from "~src/IRegistry.sol";
-import {LibRegistryRecursive, NameCoderRecursive} from "../reference/LibRegistryRecursive.sol";
+import {LibENSRecursive, NameCoderRecursive} from "../reference/LibENSRecursive.sol";
 
 contract ChainRegistry {
     // every label resolves to itself as subregistry; resolver set on every label
@@ -27,7 +27,7 @@ contract BenchHarness {
     }
 
     function findResolver(IRegistry root, bytes memory name) external view returns (address r) {
-        (, r,,) = LibRegistry.findResolver(root, name, 0);
+        (, r,,) = LibENS.findResolver(root, name, 0);
     }
 
     function namehashRecursive(bytes memory name) external pure returns (bytes32) {
@@ -35,7 +35,7 @@ contract BenchHarness {
     }
 
     function findResolverRecursive(IRegistry root, bytes memory name) external view returns (address r) {
-        (, r,,) = LibRegistryRecursive.findResolver(root, name, 0);
+        (, r,,) = LibENSRecursive.findResolver(root, name, 0);
     }
 }
 

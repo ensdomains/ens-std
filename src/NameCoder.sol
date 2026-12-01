@@ -235,7 +235,7 @@ library NameCoder {
 
     /// @dev Compute the labelhash of `label`.
     ///      * `labelhash("eth") = keccak256("eth")`
-    ///      * `uint256(labelhash(label))` is the ENSv2 label ID (see `LibRegistry.withVersion()`).
+    ///      * `uint256(labelhash(label))` is the ENSv2 label ID (see `LibENS.withVersion()`).
     ///
     /// @param label The label to hash.
     ///

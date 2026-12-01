@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-import {ENS} from "~src/ENS.sol";
+import {IRegistryV1} from "~src/IRegistryV1.sol";
 import {IERC165} from "~src/IStandards.sol";
 import {IExtendedResolver} from "~src/IResolverProfiles.sol";
 import {IRegistry, IOwnedRegistry} from "~src/IRegistry.sol";
@@ -13,11 +13,11 @@ import {NameCoder} from "~src/NameCoder.sol";
 ///      ENSv2: port of ensdomains/contracts-v2#post-audit-2
 ///             `contracts/src/universalResolver/libraries/LibResolution.sol` (formerly `LibRegistry`).
 ///      ENSv1: port of ensdomains/ens-contracts#staging
-///             `contracts/universalResolver/RegistryUtils.sol` (see `findResolver(ENS,...)`).
+///             `contracts/universalResolver/RegistryUtils.sol` (see `findResolver(IRegistryV1,...)`).
 ///
 ///      Since ENSv2 registry operations invoke untrusted contracts, ALL reverts are wrapped in `ResolutionError`.
 ///
-library LibRegistryRecursive {
+library LibENSRecursive {
     /// @notice `registry` reverted `errorData`.
     /// @dev Error selector: `0x4e8547e9`
     error ResolutionError(IRegistry registry, bytes errorData);
@@ -52,7 +52,7 @@ library LibRegistryRecursive {
     /// @return resolver The resolver, or null if not found.
     /// @return node The namehash of `name[offset:]`.
     /// @return resolverOffset The offset into `name` corresponding to `resolver`.
-    function findResolver(ENS registry, bytes memory name, uint256 offset)
+    function findResolver(IRegistryV1 registry, bytes memory name, uint256 offset)
         internal
         view
         returns (address resolver, bytes32 node, uint256 resolverOffset)

@@ -1,29 +1,54 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-import {ENS} from "./ENS.sol";
+import {IRegistryV1} from "./IRegistryV1.sol";
 import {IExtendedResolver} from "./IResolverProfiles.sol";
 import {IRegistry, IOwnedRegistry} from "./IRegistry.sol";
 import {LibIntrospection} from "./LibIntrospection.sol";
 import {NameCoder} from "./NameCoder.sol";
 
-/// @dev Traversal helpers for the ENS registry tree — resolver lookup, registry
+/// @dev ENS deployments and traversal helpers for the ENS registry tree — resolver lookup, registry
 ///      discovery, canonical name construction, and ancestry enumeration.
+///
+///      Traversal functions always take the registry as a parameter; the deployment constants are
+///      only defaults, eg. `LibENS.findResolver(LibENS.ENSV2(), name, 0)`.
 ///
 ///      ENSv2: port of ensdomains/contracts-v2#post-audit-2
 ///             `contracts/src/universalResolver/libraries/LibResolution.sol` (formerly `LibRegistry`).
 ///      ENSv1: port of ensdomains/ens-contracts#staging
-///             `contracts/universalResolver/RegistryUtils.sol` (see `findResolver(ENS,...)`).
+///             `contracts/universalResolver/RegistryUtils.sol` (see `findResolver(IRegistryV1,...)`).
 ///
 ///      Since ENSv2 registry operations invoke untrusted contracts, ALL reverts are wrapped in `ResolutionError`.
 ///
 ///      Traversal is iterative (root to leaf) via `NameCoder.labelOffsets()`, so there is no recursion depth limit.
 ///      The whole name is validated before any external call.
 ///
-library LibRegistry {
+library LibENS {
     /// @notice `registry` reverted `errorData`.
     /// @dev Error selector: `0x4e8547e9`
     error ResolutionError(IRegistry registry, bytes errorData);
+
+    ////////////////////////////////////////////////////////////////////////
+    // Deployments
+    ////////////////////////////////////////////////////////////////////////
+
+    /// @dev The ENSv1 registry. Same address on mainnet and all testnets.
+    IRegistryV1 internal constant ENSV1 = IRegistryV1(0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e);
+
+    /// @dev The ENSv2 root registry on mainnet (chain 1).
+    IRegistry internal constant ENSV2_MAINNET = IRegistry(0x2553c09bE6447BeFfdB86FA622ad41fB8f77A91e);
+
+    /// @dev The ENSv2 root registry on Sepolia (chain 11155111).
+    IRegistry internal constant ENSV2_SEPOLIA = IRegistry(0xB458D6a3a77919449d03e7A6903C26827c1eC43f);
+
+    /// @dev The ENSv2 root registry for the current chain, or null if unknown.
+    ///      Prefer accepting the root as a constructor argument and using this only as a default,
+    ///      so forks, devnets, and redeploys work without a library update.
+    function ENSV2() internal view returns (IRegistry) {
+        if (block.chainid == 1) return ENSV2_MAINNET;
+        if (block.chainid == 11155111) return ENSV2_SEPOLIA;
+        return IRegistry(address(0));
+    }
 
     ////////////////////////////////////////////////////////////////////////
     // ENSv2: Token IDs (from LibLabel)
@@ -55,7 +80,7 @@ library LibRegistry {
     /// @return resolver The resolver, or null if not found.
     /// @return node The namehash of `name[offset:]`.
     /// @return resolverOffset The offset into `name` corresponding to `resolver`.
-    function findResolver(ENS registry, bytes memory name, uint256 offset)
+    function findResolver(IRegistryV1 registry, bytes memory name, uint256 offset)
         internal
         view
         returns (address resolver, bytes32 node, uint256 resolverOffset)
