@@ -3,12 +3,12 @@ pragma solidity ^0.8.24;
 
 import {Test} from "forge-std/Test.sol";
 
-import {IEnhancedAccessControl, IEACGrantInitializable} from "~src/IEnhancedAccessControl.sol";
+import {IEnhancedAccessControl, IEACGrantInitializable} from "../src/IEnhancedAccessControl.sol";
 import {
     IRecordResolver,
     IPermissionedResolver,
     IPermissionedResolverInitializable
-} from "~src/IPermissionedResolver.sol";
+} from "../src/IPermissionedResolver.sol";
 import {
     IRegistry,
     IOwnedRegistry,
@@ -22,7 +22,7 @@ import {
     IPermissionedRegistry,
     IWrapperRegistry,
     IWrapperRegistryInitializable
-} from "~src/IRegistry.sol";
+} from "../src/IRegistry.sol";
 import {
     IExtendedResolver,
     IExtendedDNSResolver,
@@ -50,8 +50,8 @@ import {
     IInterfaceSetter,
     INameSetter,
     ITextSetter
-} from "~src/IResolverProfiles.sol";
-import {IERC165, IERC1155, IERC1155MetadataURI, IERC7996} from "~src/IStandards.sol";
+} from "../src/IResolverProfiles.sol";
+import {IERC165, IERC1155, IERC1155MetadataURI, IERC7996} from "../src/IStandards.sol";
 
 /// @dev Asserts every documented `Interface selector` matches the compiled interface ID.
 contract InterfaceIdsTest is Test {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.13;
+pragma solidity >=0.8.4;
 
 /// @dev ENSv1 registry (upstream name: `ENS`).
 ///      Source: ensdomains/ens-contracts#staging `contracts/registry/ENS.sol`.

@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 import {Test} from "forge-std/Test.sol";
 
-import {NameCoder} from "~src/NameCoder.sol";
+import {NameCoder} from "../src/NameCoder.sol";
 
 /// @dev External wrapper so reverts can be caught with `vm.expectRevert`.
 contract NameCoderHarness {
@@ -27,16 +27,12 @@ contract NameCoderHarness {
         return NameCoder.countLabels(name, offset);
     }
 
-    function extractLabel(bytes memory name, uint256 offset) external pure returns (string memory, uint256) {
-        return NameCoder.extractLabel(name, offset);
+    function nextLabel(bytes memory name, uint256 offset) external pure returns (uint8, uint256) {
+        return NameCoder.nextLabel(name, offset);
     }
 
     function firstLabel(bytes memory name) external pure returns (string memory) {
         return NameCoder.firstLabel(name);
-    }
-
-    function prevLabel(bytes memory name, uint256 offset) external pure returns (uint256) {
-        return NameCoder.prevLabel(name, offset);
     }
 
     function addLabel(bytes memory name, string memory label) external pure returns (bytes memory) {
@@ -248,6 +244,57 @@ contract NameCoderTest is Test {
         }
     }
 
+    /// @dev Reference: byte-by-byte decode.
+    function refDecode(bytes memory dns) external view returns (string memory) {
+        uint256[] memory v = this.refOffsets(dns, 0);
+        bytes memory out;
+        for (uint256 i; i < v.length; i++) {
+            uint256 size = uint8(dns[v[i]]);
+            for (uint256 j = 1; j <= size; j++) {
+                require(dns[v[i] + j] != ".", "stop");
+            }
+            out = abi.encodePacked(out, i > 0 ? "." : "", _slice(dns, v[i] + 1, v[i] + 1 + size));
+        }
+        return string(out);
+    }
+
+    function testFuzz_decode_matchesReference(bytes memory dns) external view {
+        (bool okRef, bytes memory retRef) = address(this).staticcall(abi.encodeCall(this.refDecode, (dns)));
+        (bool ok, bytes memory ret) = address(h).staticcall(abi.encodeCall(h.decode, (dns)));
+        assertEq(ok, okRef, "ok");
+        if (ok) assertEq(ret, retRef, "ret");
+    }
+
+    function testFuzz_decode_structured(uint8[6] memory sizes, uint8 n, uint256 dotAt) external view {
+        n %= 7;
+        bytes memory dns = hex"00";
+        for (uint256 i; i < n; i++) {
+            uint256 size = 1 + (sizes[i] % 64);
+            bytes memory label = new bytes(size);
+            for (uint256 j; j < size; j++) {
+                label[j] = "x";
+            }
+            dns = abi.encodePacked(uint8(size), label, dns);
+        }
+        if (dotAt % 3 == 0 && dns.length > 1) {
+            uint256 k = dotAt % (dns.length - 1);
+            if (dns[k] == "x") dns[k] = "."; // only corrupt label bytes, never lengths
+        }
+        (bool okRef, bytes memory retRef) = address(this).staticcall(abi.encodeCall(this.refDecode, (dns)));
+        (bool ok, bytes memory ret) = address(h).staticcall(abi.encodeCall(h.decode, (dns)));
+        assertEq(ok, okRef, "ok");
+        if (ok) assertEq(ret, retRef, "ret");
+    }
+
+    /// @dev A label of length 46 has a "." (0x2e) length byte, which must not be mistaken for a stop.
+    function test_decode_length46() external view {
+        string memory label = string(_label(46, "x"));
+        string memory ens = string(abi.encodePacked("a.", label, ".", label));
+        bytes memory dns = h.encode(ens);
+        assertEq(dns[2], bytes1(0x2e));
+        assertEq(h.decode(dns), ens);
+    }
+
     /// @dev Valid names: bias fuzz towards well-formed encodings.
     function testFuzz_labelOffsets_valid(uint8[6] memory sizes, uint8 n) external pure {
         n %= 7;
@@ -259,10 +306,10 @@ contract NameCoderTest is Test {
         uint256[] memory v = NameCoder.labelOffsets(name, 0);
         assertEq(v.length, n);
         for (uint256 i; i < v.length; i++) {
-            (bytes32 h0,) = NameCoder.readLabelHash(name, v[i]);
-            assertEq(NameCoder.labelhashAt(name, v[i]), h0, "labelhashAt");
-            (string memory l0,) = NameCoder.extractLabel(name, v[i]);
-            assertEq(NameCoder.labelAt(name, v[i]), l0, "labelAt");
+            (uint8 size,) = NameCoder.nextLabel(name, v[i]);
+            bytes memory expected = _slice(name, v[i] + 1, v[i] + 1 + size);
+            assertEq(NameCoder.labelhashAt(name, v[i]), keccak256(expected), "labelhashAt");
+            assertEq(bytes(NameCoder.labelAt(name, v[i])), expected, "labelAt");
         }
     }
 
@@ -291,27 +338,21 @@ contract NameCoderTest is Test {
         );
     }
 
-    function test_extractLabel() external view {
-        (string memory label, uint256 next) = h.extractLabel("\x03abc\x00", 0);
-        assertEq(label, "abc");
+    function test_nextLabel() external {
+        (uint8 size, uint256 next) = h.nextLabel("\x03abc\x00", 0);
+        assertEq(size, 3);
         assertEq(next, 4);
-        (label, next) = h.extractLabel("\x03abc\x00", 4);
-        assertEq(label, "");
+        (size, next) = h.nextLabel("\x03abc\x00", 4);
+        assertEq(size, 0);
         assertEq(next, 5);
+        vm.expectRevert(abi.encodeWithSelector(NameCoder.DNSDecodingFailed.selector, bytes("\x03abc\x00")));
+        h.nextLabel("\x03abc\x00", 5);
     }
 
     function test_firstLabel() external {
         assertEq(h.firstLabel("\x03abc\x03eth\x00"), "abc");
         vm.expectRevert(NameCoder.LabelIsEmpty.selector);
         h.firstLabel(hex"00");
-    }
-
-    function test_prevLabel() external view {
-        bytes memory name = "\x01a\x02bb\x03eth\x00";
-        assertEq(h.prevLabel(name, name.length), name.length - 1);
-        assertEq(h.prevLabel(name, name.length - 1), 5);
-        assertEq(h.prevLabel(name, 5), 2);
-        assertEq(h.prevLabel(name, 2), 0);
     }
 
     function test_addLabel() external {

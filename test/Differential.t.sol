@@ -3,14 +3,14 @@ pragma solidity ^0.8.24;
 
 import {Test} from "forge-std/Test.sol";
 
-import {IRegistryV1} from "~src/IRegistryV1.sol";
-import {IERC165} from "~src/IStandards.sol";
-import {IExtendedResolver} from "~src/IResolverProfiles.sol";
-import {IRegistry, IOwnedRegistry} from "~src/IRegistry.sol";
-import {LibENS} from "~src/LibENS.sol";
-import {NameCoder} from "~src/NameCoder.sol";
+import {IRegistryV1} from "../src/IRegistryV1.sol";
+import {IERC165} from "../src/IStandards.sol";
+import {IExtendedResolver} from "../src/IResolverProfiles.sol";
+import {IRegistry, IOwnedRegistry} from "../src/IRegistry.sol";
+import {LibResolution} from "../src/LibResolution.sol";
+import {NameCoder} from "../src/NameCoder.sol";
 
-import {LibENSRecursive, NameCoderRecursive} from "./reference/LibENSRecursive.sol";
+import {LibResolutionRecursive, NameCoderRecursive} from "./reference/LibResolutionRecursive.sol";
 
 /// @dev Shared seed + registry pool, so every registry's answers are a pure function of (seed, registry, label).
 contract FuzzWorld {
@@ -145,8 +145,9 @@ contract DifferentialTest is Test {
         ensV1.setSeed(seed);
         (bytes memory name, uint256[] memory offsets) = _name(seed);
         uint256 offset = _offset(name, offsets, seed >> 128);
-        (address a0, bytes32 a1, uint256 a2) = LibENS.findResolver(IRegistryV1(address(ensV1)), name, offset);
-        (address b0, bytes32 b1, uint256 b2) = LibENSRecursive.findResolver(IRegistryV1(address(ensV1)), name, offset);
+        (address a0, bytes32 a1, uint256 a2) = LibResolution.findResolver(IRegistryV1(address(ensV1)), name, offset);
+        (address b0, bytes32 b1, uint256 b2) =
+            LibResolutionRecursive.findResolver(IRegistryV1(address(ensV1)), name, offset);
         assertEq(a0, b0, "resolver");
         assertEq(a1, b1, "node");
         assertEq(a2, b2, "offset");
@@ -159,56 +160,57 @@ contract DifferentialTest is Test {
         uint256 offset = _offset(name, offsets, seed >> 128);
 
         {
-            (IRegistry a0, address a1, bytes32 a2, uint256 a3) = LibENS.findResolver(root, name, offset);
-            (IRegistry b0, address b1, bytes32 b2, uint256 b3) = LibENSRecursive.findResolver(root, name, offset);
+            (IRegistry a0, address a1, bytes32 a2, uint256 a3) = LibResolution.findResolver(root, name, offset);
+            (IRegistry b0, address b1, bytes32 b2, uint256 b3) = LibResolutionRecursive.findResolver(root, name, offset);
             assertEq(address(a0), address(b0), "findResolver.exactRegistry");
             assertEq(a1, b1, "findResolver.resolver");
             assertEq(a2, b2, "findResolver.node");
             assertEq(a3, b3, "findResolver.offset");
         }
         {
-            (IRegistry a0, address a1, bytes32 a2, uint256 a3) = LibENS.findUnvalidatedResolver(root, name, offset);
+            (IRegistry a0, address a1, bytes32 a2, uint256 a3) =
+                LibResolution.findUnvalidatedResolver(root, name, offset);
             (IRegistry b0, address b1, bytes32 b2, uint256 b3) =
-                LibENSRecursive.findUnvalidatedResolver(root, name, offset);
+                LibResolutionRecursive.findUnvalidatedResolver(root, name, offset);
             assertEq(address(a0), address(b0), "findUnvalidatedResolver.exactRegistry");
             assertEq(a1, b1, "findUnvalidatedResolver.resolver");
             assertEq(a2, b2, "findUnvalidatedResolver.node");
             assertEq(a3, b3, "findUnvalidatedResolver.offset");
         }
         {
-            (IRegistry a0, uint256 a1) = LibENS.findNearestRegistry(root, name, offset);
-            (IRegistry b0, uint256 b1) = LibENSRecursive.findNearestRegistry(root, name, offset);
+            (IRegistry a0, uint256 a1) = LibResolution.findNearestRegistry(root, name, offset);
+            (IRegistry b0, uint256 b1) = LibResolutionRecursive.findNearestRegistry(root, name, offset);
             assertEq(address(a0), address(b0), "findNearestRegistry.registry");
             assertEq(a1, b1, "findNearestRegistry.offset");
         }
         assertEq(
-            address(LibENS.findExactRegistry(root, name, offset)),
-            address(LibENSRecursive.findExactRegistry(root, name, offset)),
+            address(LibResolution.findExactRegistry(root, name, offset)),
+            address(LibResolutionRecursive.findExactRegistry(root, name, offset)),
             "findExactRegistry"
         );
         assertEq(
-            address(LibENS.findParentRegistry(root, name, offset)),
-            address(LibENSRecursive.findParentRegistry(root, name, offset)),
+            address(LibResolution.findParentRegistry(root, name, offset)),
+            address(LibResolutionRecursive.findParentRegistry(root, name, offset)),
             "findParentRegistry"
         );
         // NOTE: findCanonicalRegistry() is excluded: it is unchanged, and a self-consistent `getParent()` cycle
         // (possible in this world) makes `findCanonicalName()` loop until out of gas in both implementations.
         {
-            IRegistry[] memory a = LibENS.findRegistries(root, name, offset);
-            IRegistry[] memory b = LibENSRecursive.findRegistries(root, name, offset);
+            IRegistry[] memory a = LibResolution.findRegistries(root, name, offset);
+            IRegistry[] memory b = LibResolutionRecursive.findRegistries(root, name, offset);
             assertEq(a.length, b.length, "findRegistries.length");
             for (uint256 i; i < a.length; i++) {
                 assertEq(address(a[i]), address(b[i]), "findRegistries[i]");
             }
         }
         assertEq(
-            LibENS.findExactOwner(root, name, offset),
-            LibENSRecursive.findExactOwner(root, name, offset),
+            LibResolution.findExactOwner(root, name, offset),
+            LibResolutionRecursive.findExactOwner(root, name, offset),
             "findExactOwner"
         );
         {
-            (address a0, uint256 a1) = LibENS.findNearestOwner(root, name, offset);
-            (address b0, uint256 b1) = LibENSRecursive.findNearestOwner(root, name, offset);
+            (address a0, uint256 a1) = LibResolution.findNearestOwner(root, name, offset);
+            (address b0, uint256 b1) = LibResolutionRecursive.findNearestOwner(root, name, offset);
             assertEq(a0, b0, "findNearestOwner.owner");
             assertEq(a1, b1, "findNearestOwner.offset");
         }
@@ -216,10 +218,10 @@ contract DifferentialTest is Test {
 
     function test_v2_nullRoot() external view {
         bytes memory name = "\x01a\x01b\x00";
-        (IRegistry r, uint256 off) = LibENS.findNearestRegistry(IRegistry(address(0)), name, 0);
-        (IRegistry r2, uint256 off2) = LibENSRecursive.findNearestRegistry(IRegistry(address(0)), name, 0);
+        (IRegistry r, uint256 off) = LibResolution.findNearestRegistry(IRegistry(address(0)), name, 0);
+        (IRegistry r2, uint256 off2) = LibResolutionRecursive.findNearestRegistry(IRegistry(address(0)), name, 0);
         assertEq(address(r), address(r2));
         assertEq(off, off2);
-        assertEq(LibENS.findRegistries(IRegistry(address(0)), name, 0).length, 3);
+        assertEq(LibResolution.findRegistries(IRegistry(address(0)), name, 0).length, 3);
     }
 }

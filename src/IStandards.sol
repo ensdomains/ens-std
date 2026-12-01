@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.13;
+pragma solidity >=0.8.4;
 
 /// @dev Minimal, dependency-free copies of the external standards used by ENS interfaces.
 ///      ABI-identical to the OpenZeppelin v5 definitions.

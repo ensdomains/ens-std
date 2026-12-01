@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.13;
+pragma solidity >=0.8.4;
 
 /// @dev ENSv2 Enhanced Access Control (EAC).
 ///      Source: ensdomains/contracts-v2#post-audit-2 `contracts/src/access-control/`.

@@ -3,12 +3,12 @@ pragma solidity ^0.8.24;
 
 import {Test} from "forge-std/Test.sol";
 
-import {IRegistryV1} from "~src/IRegistryV1.sol";
-import {IERC165} from "~src/IStandards.sol";
-import {IExtendedResolver} from "~src/IResolverProfiles.sol";
-import {IRegistry, IOwnedRegistry} from "~src/IRegistry.sol";
-import {LibENS} from "~src/LibENS.sol";
-import {NameCoder} from "~src/NameCoder.sol";
+import {IRegistryV1} from "../src/IRegistryV1.sol";
+import {IERC165} from "../src/IStandards.sol";
+import {IExtendedResolver} from "../src/IResolverProfiles.sol";
+import {IRegistry, IOwnedRegistry} from "../src/IRegistry.sol";
+import {LibResolution} from "../src/LibResolution.sol";
+import {NameCoder} from "../src/NameCoder.sol";
 
 contract MockRegistry {
     mapping(string => IRegistry) public subregistries;
@@ -77,9 +77,9 @@ contract MockENSv1 {
 }
 
 /// @dev External wrapper so reverts can be caught with `vm.expectRevert`.
-contract LibENSHarness {
+contract LibResolutionHarness {
     function findResolverV1(IRegistryV1 registry, bytes memory name) external view returns (address, bytes32, uint256) {
-        return LibENS.findResolver(registry, name, 0);
+        return LibResolution.findResolver(registry, name, 0);
     }
 
     function findResolver(IRegistry root, bytes memory name)
@@ -87,7 +87,7 @@ contract LibENSHarness {
         view
         returns (IRegistry, address, bytes32, uint256)
     {
-        return LibENS.findResolver(root, name, 0);
+        return LibResolution.findResolver(root, name, 0);
     }
 
     function findUnvalidatedResolver(IRegistry root, bytes memory name)
@@ -95,12 +95,12 @@ contract LibENSHarness {
         view
         returns (IRegistry, address, bytes32, uint256)
     {
-        return LibENS.findUnvalidatedResolver(root, name, 0);
+        return LibResolution.findUnvalidatedResolver(root, name, 0);
     }
 }
 
-contract LibENSTest is Test {
-    LibENSHarness h = new LibENSHarness();
+contract LibResolutionTest is Test {
+    LibResolutionHarness h = new LibResolutionHarness();
 
     MockRegistry root = new MockRegistry();
     MockRegistry ethReg = new MockRegistry();
@@ -131,16 +131,16 @@ contract LibENSTest is Test {
     ////////////////////////////////////////////////////////////////////////
 
     function test_ENSV1() external pure {
-        assertEq(address(LibENS.ENSV1), 0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e);
+        assertEq(address(LibResolution.ENSV1), 0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e);
     }
 
     function test_ENSV2_byChain() external {
         vm.chainId(1);
-        assertEq(address(LibENS.ENSV2()), address(LibENS.ENSV2_MAINNET), "mainnet");
+        assertEq(address(LibResolution.rootRegistry()), address(LibResolution.ENSV2_MAINNET), "mainnet");
         vm.chainId(11155111);
-        assertEq(address(LibENS.ENSV2()), address(LibENS.ENSV2_SEPOLIA), "sepolia");
+        assertEq(address(LibResolution.rootRegistry()), address(LibResolution.ENSV2_SEPOLIA), "sepolia");
         vm.chainId(31337);
-        assertEq(address(LibENS.ENSV2()), address(0), "unknown");
+        assertEq(address(LibResolution.rootRegistry()), address(0), "unknown");
     }
 
     ////////////////////////////////////////////////////////////////////////
@@ -149,12 +149,12 @@ contract LibENSTest is Test {
 
     function test_withVersion() external pure {
         uint256 id = uint256(NameCoder.labelhash("test"));
-        uint256 v7 = LibENS.withVersion(id, 7);
+        uint256 v7 = LibResolution.withVersion(id, 7);
         assertEq(uint32(v7), 7);
         assertEq(v7 >> 32, id >> 32);
-        assertEq(LibENS.withVersion(v7, 0), LibENS.withVersion(id, 0));
-        assertEq(LibENS.withVersion(v7, 0) >> 32, id >> 32);
-        assertEq(uint32(LibENS.withVersion(v7, 0)), 0);
+        assertEq(LibResolution.withVersion(v7, 0), LibResolution.withVersion(id, 0));
+        assertEq(LibResolution.withVersion(v7, 0) >> 32, id >> 32);
+        assertEq(uint32(LibResolution.withVersion(v7, 0)), 0);
     }
 
     ////////////////////////////////////////////////////////////////////////
@@ -198,7 +198,9 @@ contract LibENSTest is Test {
         ethReg.setBroken(true);
         vm.expectRevert(
             abi.encodeWithSelector(
-                LibENS.ResolutionError.selector, address(ethReg), abi.encodeWithSignature("Error(string)", "broken")
+                LibResolution.ResolutionError.selector,
+                address(ethReg),
+                abi.encodeWithSignature("Error(string)", "broken")
             )
         );
         h.findResolver(_r(root), TEST_ETH);
@@ -225,25 +227,25 @@ contract LibENSTest is Test {
     ////////////////////////////////////////////////////////////////////////
 
     function test_findExactRegistry() external view {
-        assertEq(address(LibENS.findExactRegistry(_r(root), hex"00", 0)), address(root));
-        assertEq(address(LibENS.findExactRegistry(_r(root), TEST_ETH, 0)), address(testReg));
-        assertEq(address(LibENS.findExactRegistry(_r(root), SUB_TEST_ETH, 0)), address(0));
+        assertEq(address(LibResolution.findExactRegistry(_r(root), hex"00", 0)), address(root));
+        assertEq(address(LibResolution.findExactRegistry(_r(root), TEST_ETH, 0)), address(testReg));
+        assertEq(address(LibResolution.findExactRegistry(_r(root), SUB_TEST_ETH, 0)), address(0));
     }
 
     function test_findNearestRegistry() external view {
-        (IRegistry registry, uint256 offset) = LibENS.findNearestRegistry(_r(root), SUB_TEST_ETH, 0);
+        (IRegistry registry, uint256 offset) = LibResolution.findNearestRegistry(_r(root), SUB_TEST_ETH, 0);
         assertEq(address(registry), address(testReg));
         assertEq(offset, 4);
     }
 
     function test_findParentRegistry() external view {
-        assertEq(address(LibENS.findParentRegistry(_r(root), TEST_ETH, 0)), address(ethReg));
-        assertEq(address(LibENS.findParentRegistry(_r(root), ETH, 0)), address(root));
-        assertEq(address(LibENS.findParentRegistry(_r(root), hex"00", 0)), address(0));
+        assertEq(address(LibResolution.findParentRegistry(_r(root), TEST_ETH, 0)), address(ethReg));
+        assertEq(address(LibResolution.findParentRegistry(_r(root), ETH, 0)), address(root));
+        assertEq(address(LibResolution.findParentRegistry(_r(root), hex"00", 0)), address(0));
     }
 
     function test_findRegistries() external view {
-        IRegistry[] memory v = LibENS.findRegistries(_r(root), SUB_TEST_ETH, 0);
+        IRegistry[] memory v = LibResolution.findRegistries(_r(root), SUB_TEST_ETH, 0);
         assertEq(v.length, 4);
         assertEq(address(v[0]), address(0));
         assertEq(address(v[1]), address(testReg));
@@ -252,21 +254,21 @@ contract LibENSTest is Test {
     }
 
     function test_findCanonicalName() external view {
-        assertEq(LibENS.findCanonicalName(_r(root), _r(root)), hex"00");
-        assertEq(LibENS.findCanonicalName(_r(root), _r(testReg)), TEST_ETH);
-        assertEq(LibENS.findCanonicalName(_r(root), IRegistry(address(0))), "");
+        assertEq(LibResolution.findCanonicalName(_r(root), _r(root)), hex"00");
+        assertEq(LibResolution.findCanonicalName(_r(root), _r(testReg)), TEST_ETH);
+        assertEq(LibResolution.findCanonicalName(_r(root), IRegistry(address(0))), "");
     }
 
     function test_findCanonicalName_wrongChild() external {
         MockRegistry imposter = new MockRegistry();
         imposter.setParent(_r(ethReg), "test"); // claims test.eth but eth -> testReg
-        assertEq(LibENS.findCanonicalName(_r(root), _r(imposter)), "");
+        assertEq(LibResolution.findCanonicalName(_r(root), _r(imposter)), "");
     }
 
     function test_findCanonicalRegistry() external {
-        assertEq(address(LibENS.findCanonicalRegistry(_r(root), TEST_ETH)), address(testReg));
+        assertEq(address(LibResolution.findCanonicalRegistry(_r(root), TEST_ETH)), address(testReg));
         testReg.setParent(IRegistry(address(0)), "");
-        assertEq(address(LibENS.findCanonicalRegistry(_r(root), TEST_ETH)), address(0));
+        assertEq(address(LibResolution.findCanonicalRegistry(_r(root), TEST_ETH)), address(0));
     }
 
     ////////////////////////////////////////////////////////////////////////
@@ -274,21 +276,21 @@ contract LibENSTest is Test {
     ////////////////////////////////////////////////////////////////////////
 
     function test_findOwner_requiresOwnedRegistry() external view {
-        assertEq(LibENS.findExactOwner(_r(root), ETH, 0), address(0));
+        assertEq(LibResolution.findExactOwner(_r(root), ETH, 0), address(0));
     }
 
     function test_findExactOwner() external {
         root.setOwned(true);
         ethReg.setOwned(true);
-        assertEq(LibENS.findExactOwner(_r(root), ETH, 0), ownerEth);
-        assertEq(LibENS.findExactOwner(_r(root), TEST_ETH, 0), ownerTest);
-        assertEq(LibENS.findExactOwner(_r(root), SUB_TEST_ETH, 0), address(0));
+        assertEq(LibResolution.findExactOwner(_r(root), ETH, 0), ownerEth);
+        assertEq(LibResolution.findExactOwner(_r(root), TEST_ETH, 0), ownerTest);
+        assertEq(LibResolution.findExactOwner(_r(root), SUB_TEST_ETH, 0), address(0));
     }
 
     function test_findNearestOwner() external {
         root.setOwned(true);
         ethReg.setOwned(true);
-        (address owner, uint256 offset) = LibENS.findNearestOwner(_r(root), SUB_TEST_ETH, 0);
+        (address owner, uint256 offset) = LibResolution.findNearestOwner(_r(root), SUB_TEST_ETH, 0);
         assertEq(owner, ownerTest);
         assertEq(offset, 4);
     }

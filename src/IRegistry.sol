@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.13;
+pragma solidity >=0.8.4;
 
 import {IERC1155, IERC1155MetadataURI} from "./IStandards.sol";
 import {IEnhancedAccessControl} from "./IEnhancedAccessControl.sol";

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.24;
+pragma solidity >=0.8.24;
 
 /// @dev Library for encoding/decoding names.
 ///      Standalone port of ensdomains/ens-contracts#staging `contracts/utils/NameCoder.sol`
@@ -36,6 +36,16 @@ library NameCoder {
 
     /// @dev Read the `size` of the label at `offset`.
     ///      If `size = 0`, it must be the end of `name` (no junk at end).
+    ///      Validates one step; read the label with `labelAt()` or `labelhashAt()`:
+    ///
+    ///          (uint8 size, uint256 next) = NameCoder.nextLabel(name, offset);
+    ///          if (size > 0) {
+    ///              bytes32 labelHash = NameCoder.labelhashAt(name, offset);
+    ///              string memory label = NameCoder.labelAt(name, offset);
+    ///          }
+    ///
+    ///      * `nextLabel("\x03abc\x00", 0) = (3, 4)`
+    ///      * `nextLabel("\x03abc\x00", 4) = (0, 5)`
     ///      Reverts `DNSDecodingFailed`.
     ///
     /// @param name The DNS-encoded name.
@@ -122,28 +132,6 @@ library NameCoder {
         }
     }
 
-    /// @dev Find the offset of the label before `offset` in `name`.
-    ///      * `prevOffset(name, 0)` reverts
-    ///      * `prevOffset(name, name.length + 1)` reverts
-    ///      * `prevOffset(name, name.length) = name.length - 1`
-    ///      * `prevOffset(name, name.length - 1) = <tld>`
-    ///      Reverts `DNSDecodingFailed`.
-    ///
-    /// @param name The DNS-encoded name.
-    /// @param offset The offset into `name` to start reading backwards.
-    ///
-    /// @return prevOffset The offset into `name` of the previous label.
-    function prevLabel(bytes memory name, uint256 offset) internal pure returns (uint256 prevOffset) {
-        while (true) {
-            (, uint256 nextOffset) = nextLabel(name, prevOffset);
-            if (nextOffset == offset) break;
-            if (nextOffset > offset) {
-                revert DNSDecodingFailed(name);
-            }
-            prevOffset = nextOffset;
-        }
-    }
-
     /// @dev Count number of labels in `name`.
     ///      * `countLabels("\x03eth\x00") = 1`
     ///      * `countLabels("\x00") = 0`
@@ -157,50 +145,6 @@ library NameCoder {
         return _scan(name, offset, 0);
     }
 
-    /// @dev Compute the ENS labelhash of the label at `offset` and the offset for the next label.
-    ///      Reverts `DNSDecodingFailed`.
-    ///
-    /// @param name The DNS-encoded name.
-    /// @param offset The offset into `name` to start reading.
-    ///
-    /// @return labelHash The resulting labelhash.
-    /// @return nextOffset The offset into `name` of the next label.
-    function readLabelHash(bytes memory name, uint256 offset)
-        internal
-        pure
-        returns (bytes32 labelHash, uint256 nextOffset)
-    {
-        uint8 size;
-        (size, nextOffset) = nextLabel(name, offset);
-        if (size > 0) {
-            labelHash = labelhashAt(name, offset);
-        }
-    }
-
-    /// @dev Read label at offset from a DNS-encoded name and the offset for the next label.
-    ///      * `extractLabel("\x03abc\x00", 0) = ("abc", 4)`
-    ///      * `extractLabel("\x00", 0) = ("", 1)`
-    ///      Reverts `DNSDecodingFailed`.
-    ///
-    /// @param name The DNS-encoded name.
-    /// @param offset The offset into `name` to start reading.
-    ///
-    /// @return label The label corresponding to `offset`.
-    /// @return nextOffset The offset into `name` of the next label.
-    function extractLabel(bytes memory name, uint256 offset)
-        internal
-        pure
-        returns (string memory label, uint256 nextOffset)
-    {
-        uint8 size;
-        (size, nextOffset) = nextLabel(name, offset);
-        bytes memory v = new bytes(size);
-        assembly {
-            mcopy(add(v, 32), add(add(name, offset), 33), size)
-        }
-        label = string(v);
-    }
-
     /// @dev Reads first label from a DNS-encoded name.
     ///      Reverts `DNSDecodingFailed`.
     ///      Reverts `LabelIsEmpty` if the label was empty.
@@ -209,11 +153,11 @@ library NameCoder {
     ///
     /// @return The first label.
     function firstLabel(bytes memory name) internal pure returns (string memory) {
-        (string memory label,) = extractLabel(name, 0);
-        if (bytes(label).length == 0) {
+        (uint8 size,) = nextLabel(name, 0);
+        if (size == 0) {
             revert LabelIsEmpty();
         }
-        return label;
+        return labelAt(name, 0);
     }
 
     /// @dev Compute the namehash of `name[offset:]`.
@@ -235,7 +179,7 @@ library NameCoder {
 
     /// @dev Compute the labelhash of `label`.
     ///      * `labelhash("eth") = keccak256("eth")`
-    ///      * `uint256(labelhash(label))` is the ENSv2 label ID (see `LibENS.withVersion()`).
+    ///      * `uint256(labelhash(label))` is the ENSv2 label ID (see `LibResolution.withVersion()`).
     ///
     /// @param label The label to hash.
     ///
@@ -270,27 +214,30 @@ library NameCoder {
     ///
     /// @return ens The equivalent ENS name.
     function decode(bytes memory dns) internal pure returns (string memory ens) {
+        uint256[] memory v = labelOffsets(dns, 0); // validates
+        if (v.length == 0) return ""; // root
         unchecked {
-            uint256 n = dns.length;
-            if (n == 1 && dns[0] == 0) return ""; // only valid answer is root
-            if (n < 3) revert DNSDecodingFailed(dns);
-            bytes memory v = new bytes(n - 2); // always 2-shorter
+            uint256 n = dns.length - 2; // always 2-shorter
+            ens = new string(n);
             assembly {
-                mcopy(add(v, 32), add(dns, 33), sub(n, 2)) // shift by -1 byte
+                mcopy(add(ens, 32), add(dns, 33), n) // shift by -1 byte
             }
-            uint256 offset;
-            while (true) {
-                (uint8 size, uint256 nextOffset) = nextLabel(dns, offset);
-                if (size == 0) break;
-                if (_includesStop(v, offset, size)) {
-                    revert DNSDecodingFailed(dns); // malicious label
-                }
-                if (offset > 0) {
-                    v[offset - 1] = ".";
-                }
-                offset = nextOffset;
+            // separators are at `ens[offset - 1]` for every label after the first;
+            // they currently hold length bytes, which may be "." (46), so clear them first
+            _writeSeparators(ens, v, 0);
+            if (_includesStop(bytes(ens), 0, n)) {
+                revert DNSDecodingFailed(dns); // malicious label
             }
-            return string(v);
+            _writeSeparators(ens, v, 0x2e);
+        }
+    }
+
+    /// @dev Set `ens[v[i] - 1] = b` for every label offset `v[i]` except the first.
+    function _writeSeparators(string memory ens, uint256[] memory v, uint256 b) private pure {
+        assembly {
+            let p := add(ens, 31)
+            let end := add(v, shl(5, add(mload(v), 1)))
+            for { let q := add(v, 64) } lt(q, end) { q := add(q, 32) } { mstore8(add(p, mload(q)), b) }
         }
     }
 
@@ -304,31 +251,32 @@ library NameCoder {
     ///
     /// @return dns The corresponding DNS-encoded name, eg. `\x03aaa\x02bb\x01c\x00`.
     function encode(string memory ens) internal pure returns (bytes memory dns) {
-        unchecked {
-            uint256 n = bytes(ens).length;
-            if (n == 0) return hex"00"; // root
-            dns = new bytes(n + 2); // always 2-longer
-            assembly {
-                mcopy(add(dns, 33), add(ens, 32), n) // shift by +1 byte
-            }
-            uint256 start; // remember position to write length
-            uint256 size;
-            for (uint256 i; i < n; ++i) {
-                if (bytes(ens)[i] == ".") {
-                    size = i - start;
-                    if (size == 0 || size > 255) {
-                        revert DNSEncodingFailed(ens);
+        uint256 n = bytes(ens).length;
+        if (n == 0) return hex"00"; // root
+        dns = new bytes(n + 2); // always 2-longer, terminator is already 0
+        bool ok;
+        assembly {
+            let src := add(ens, 32)
+            let dst := add(dns, 32)
+            mcopy(add(dst, 1), src, n) // shift by +1 byte
+            let start := 0 // position to write length
+            ok := 1
+            for { let i := 0 } lt(i, n) { i := add(i, 1) } {
+                if eq(byte(0, mload(add(src, i))), 0x2e) {
+                    let size := sub(i, start)
+                    if or(iszero(size), gt(size, 255)) {
+                        ok := 0
+                        break
                     }
-                    dns[start] = bytes1(uint8(size));
-                    start = i + 1;
+                    mstore8(add(dst, start), size)
+                    start := add(i, 1)
                 }
             }
-            size = n - start;
-            if (size == 0 || size > 255) {
-                revert DNSEncodingFailed(ens);
-            }
-            dns[start] = bytes1(uint8(size));
+            let size := sub(n, start)
+            if or(iszero(size), gt(size, 255)) { ok := 0 }
+            mstore8(add(dst, start), size)
         }
+        if (!ok) revert DNSEncodingFailed(ens);
     }
 
     /// @dev Find the offset into `name` that namehashes to `nodeSuffix`.
