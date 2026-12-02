@@ -9,8 +9,9 @@ pragma solidity >=0.8.24;
 ///      interfaces need `>=0.8.4`, `LibIntrospection` needs `>=0.8.13`,
 ///      and `NameCoder` / `LibResolution` need `>=0.8.24` with EVM `cancun` or later (`mcopy`).
 ///
-///      Also declares the deployment addresses (`ENSV1`, `ENSV2_MAINNET`, `ENSV2_SEPOLIA`, `ENSV2()`)
-///      as free constants and a free function, so they are imported by name without a namespace.
+///      Also declares the deployment addresses (`ENSV1`, `ENSV2_MAINNET`, `ENSV2_SEPOLIA`, `ENSV2()`,
+///      `UNIVERSAL_RESOLVER`) as free constants and a free function, so they are imported by name
+///      without a namespace.
 
 import "./IStandards.sol";
 import "./IResolverProfiles.sol";
@@ -18,6 +19,7 @@ import "./IEnhancedAccessControl.sol";
 import "./IRegistry.sol";
 import "./IPermissionedResolver.sol";
 import "./IRegistryV1.sol";
+import "./IUniversalResolver.sol";
 import "./LibIntrospection.sol";
 import "./NameCoder.sol";
 import "./LibResolution.sol";
@@ -43,3 +45,10 @@ function ENSV2() view returns (IRegistry) {
     if (block.chainid == 11155111) return ENSV2_SEPOLIA;
     return IRegistry(address(0));
 }
+
+/// @dev The UniversalResolver: `UpgradableUniversalResolverProxy` from contracts-v2.
+///      Same address on mainnet and Sepolia. The implementation behind the proxy supports every interface
+///      in `IUniversalResolver.sol`; for the normalized variants, cast:
+///      `INormalizedUniversalResolverExtended(address(UNIVERSAL_RESOLVER))`.
+IUniversalResolverExtended constant UNIVERSAL_RESOLVER =
+    IUniversalResolverExtended(0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe);

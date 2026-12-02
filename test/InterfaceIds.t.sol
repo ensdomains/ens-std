@@ -2,6 +2,13 @@
 pragma solidity ^0.8.24;
 
 import {Test} from "forge-std/Test.sol";
+import {
+    IUniversalResolver,
+    IUniversalResolverExtended,
+    IENSIP15,
+    INormalizedUniversalResolver,
+    INormalizedUniversalResolverExtended
+} from "../src/IUniversalResolver.sol";
 import {IRegistryV1} from "../src/IRegistryV1.sol";
 
 import {IEnhancedAccessControl, IEACGrantInitializable} from "../src/IEnhancedAccessControl.sol";
@@ -246,5 +253,25 @@ contract InterfaceIdsTest is Test {
 
     function test_IRegistryV1() external pure {
         assertEq(type(IRegistryV1).interfaceId, bytes4(0x6990ff78));
+    }
+
+    function test_IUniversalResolver() external pure {
+        assertEq(type(IUniversalResolver).interfaceId, bytes4(0x6cd2d09b));
+    }
+
+    function test_IUniversalResolverExtended() external pure {
+        assertEq(type(IUniversalResolverExtended).interfaceId, bytes4(0x9e2af83e));
+    }
+
+    function test_IENSIP15() external pure {
+        assertEq(type(IENSIP15).interfaceId, bytes4(0x9f10f4b5));
+    }
+
+    function test_INormalizedUniversalResolver() external pure {
+        assertEq(type(INormalizedUniversalResolver).interfaceId, bytes4(0xfe0badd6));
+    }
+
+    function test_INormalizedUniversalResolverExtended() external pure {
+        assertEq(type(INormalizedUniversalResolverExtended).interfaceId, bytes4(0x17cd12d9));
     }
 }

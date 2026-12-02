@@ -26,7 +26,12 @@ import {
     ENSV1,
     ENSV2,
     ENSV2_MAINNET,
-    ENSV2_SEPOLIA
+    ENSV2_SEPOLIA,
+    IUniversalResolver,
+    IUniversalResolverExtended,
+    INormalizedUniversalResolverExtended,
+    IENSIP15,
+    UNIVERSAL_RESOLVER
 } from "../src/ENS.sol";
 
 contract UmbrellaTest is Test {
@@ -62,6 +67,17 @@ contract UmbrellaTest is Test {
         assertEq(address(ENSV2_SEPOLIA), 0xB458D6a3a77919449d03e7A6903C26827c1eC43f);
         vm.chainId(31337);
         assertEq(address(ENSV2()), address(0), "unknown");
+    }
+
+    function test_UNIVERSAL_RESOLVER() external pure {
+        assertEq(address(UNIVERSAL_RESOLVER), 0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe);
+        // typed as the extended interface; the normalized interfaces are reachable by casting
+        IUniversalResolver base = UNIVERSAL_RESOLVER;
+        INormalizedUniversalResolverExtended normalized =
+            INormalizedUniversalResolverExtended(address(UNIVERSAL_RESOLVER));
+        assertEq(address(base), address(normalized));
+        assertEq(type(IENSIP15).interfaceId, bytes4(0x9f10f4b5));
+        assertEq(type(IUniversalResolverExtended).interfaceId, bytes4(0x9e2af83e));
     }
 
     /// @dev Every `src/*.sol` file must be imported by the umbrella.

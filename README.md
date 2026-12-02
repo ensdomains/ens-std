@@ -24,11 +24,12 @@ matches these commits exactly (it also runs in CI). See [AGENTS.md](AGENTS.md) f
 
 | File | Contents |
 | --- | --- |
-| `ENS.sol` | Umbrella: imports every file below, and declares the deployment addresses (`ENSV1`, `ENSV2_MAINNET`, `ENSV2_SEPOLIA`, `ENSV2()`) |
+| `ENS.sol` | Umbrella: imports every file below, and declares the deployment addresses (`ENSV1`, `ENSV2_MAINNET`, `ENSV2_SEPOLIA`, `ENSV2()`, `UNIVERSAL_RESOLVER`) |
 | `IResolverProfiles.sol` | Every resolver profile: v1/shared getters (`IAddrResolver`, `IAddressResolver`, `ITextResolver`, `IContentHashResolver`, `IABIResolver`, `IPubkeyResolver`, `INameResolver`, `IInterfaceResolver`, `IDataResolver`, `IDNS*`, …), `IExtendedResolver`, `ICompositeResolver`, `IVerifiableResolver`, `IMulticallable`, `ResolverFeatures`, and v2 name-based setters (`IAddressSetter`, `ITextSetter`, …) |
 | `IRegistry.sol` | Every v2 registry profile: `IRegistry`, `IRegistryEvents`, `IOwnedRegistry`, `ITemporalRegistry`, `ITokenizedRegistry`, `IStandardRegistry`, `IPermissionedRegistry`, `IWrapperRegistry`, `IRegistryURIRenderer`, `IERC1155Singleton`, `RegistryRolesLib` |
 | `IPermissionedResolver.sol` | v2 `IRecordResolver`, `IPermissionedResolver`, initializer, `PermissionedResolverLib` roles |
 | `IEnhancedAccessControl.sol` | v2 EAC interface, `Grant`, `EACBaseRolesLib` |
+| `IUniversalResolver.sol` | Every UniversalResolver interface: `IUniversalResolver`, `IUniversalResolverExtended`, `INormalizedUniversalResolver`, `INormalizedUniversalResolverExtended`, `IENSIP15` |
 | `IRegistryV1.sol` | v1 registry (`IRegistryV1`, upstream `ENS`) |
 | `IStandards.sol` | ABI-identical `IERC165`, `IERC1155`, `IERC1155MetadataURI`, `IERC7996` |
 | `NameCoder.sol` | Standalone DNS-encoding library: `encode`/`decode`, `namehash`, `labelhash`, `childhash`, `countCodepoints`, `labelOffsets` cursor (uses `mcopy`) |
@@ -65,6 +66,7 @@ import {IRegistry} from "ens-std/IRegistry.sol"; // or a single file
 | `ENSV1` | `0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e` (mainnet and all testnets) |
 | `ENSV2_MAINNET` | `0x2553c09bE6447BeFfdB86FA622ad41fB8f77A91e` |
 | `ENSV2_SEPOLIA` | `0xB458D6a3a77919449d03e7A6903C26827c1eC43f` |
+| `UNIVERSAL_RESOLVER` | `0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe` (mainnet and Sepolia) |
 
 These are free constants and a free function in `ENS.sol`, imported by name: `import {ENSV1, ENSV2} from "ens-std/ENS.sol";`.
 

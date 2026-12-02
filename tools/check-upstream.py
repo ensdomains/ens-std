@@ -41,6 +41,7 @@ V2_REGISTRY = [
     "IStandardRegistry", "IPermissionedRegistry", "IWrapperRegistry", "IWrapperRegistryInitializable",
     "IRegistryURIRenderer",
 ]
+V2_UNIVERSAL_RESOLVER = ["IUniversalResolverExtended", "IENSIP15", "INormalizedUniversalResolver", "INormalizedUniversalResolverExtended"]
 V2_SETTERS = ["IABISetter", "IAddressSetter", "IContenthashSetter", "IDataSetter", "IInterfaceSetter", "INameSetter", "ITextSetter"]
 
 # our interface -> (repo, upstream file under the repo's source dir, upstream name)
@@ -49,6 +50,8 @@ INTERFACES = {
     "IMulticallable": ("v1", "resolvers/IMulticallable.sol", "IMulticallable"),
     "IERC7996": ("v1", "utils/IERC7996.sol", "IERC7996"),
     "IRegistryV1": ("v1", "registry/ENS.sol", "ENS"),
+    "IUniversalResolver": ("v1", "universalResolver/IUniversalResolver.sol", "IUniversalResolver"),
+    **{n: ("v2", f"universalResolver/interfaces/{n}.sol", n) for n in V2_UNIVERSAL_RESOLVER},
     **{n: ("v2", f"registry/interfaces/{n}.sol", n) for n in V2_REGISTRY},
     **{n: ("v2", f"resolver/interfaces/setters/{n}.sol", n) for n in V2_SETTERS},
     "IRecordResolver": ("v2", "resolver/interfaces/IRecordResolver.sol", "IRecordResolver"),

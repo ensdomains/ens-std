@@ -23,7 +23,7 @@ The README "Sources" table must list the same commits.
 ## Hard rules
 
 1. **No dependencies.** Files in `src/` import only `./` files in `src/`. No OpenZeppelin, no `@ensdomains/*`, no `remappings.txt`.
-2. **Everything is reachable from `src/ENS.sol`.** Every new file in `src/` must be imported there (`test/Umbrella.t.sol` enforces this). `ENS.sol` also declares the deployment addresses (`ENSV1`, `ENSV2_MAINNET`, `ENSV2_SEPOLIA`, `ENSV2()`) as free constants and a free function.
+2. **Everything is reachable from `src/ENS.sol`.** Every new file in `src/` must be imported there (`test/Umbrella.t.sol` enforces this). `ENS.sol` also declares the deployment addresses (`ENSV1`, `ENSV2_MAINNET`, `ENSV2_SEPOLIA`, `ENSV2()`, `UNIVERSAL_RESOLVER`) as free constants and a free function.
 3. **Mirror upstream exactly.** For every interface and library copied from upstream, keep identical:
    - function, event, and error names, parameter names and types, `indexed` flags, mutability;
    - the inheritance hierarchy, so `type(I).interfaceId` matches (ERC-165);
@@ -55,7 +55,8 @@ Keep this list current; anything not listed here should match upstream.
 | `LibResolution.withVersion` | v2 `LibLabel.withVersion` | `LibLabel.id` is `uint256(NameCoder.labelhash(label))` |
 | `LibIntrospection` | OZ `ERC165Checker` + v1 `ERC7996Checker` | merged; never reverts, no allocation |
 | `PermissionedResolverLib.resource(string memory)` | `string calldata` | usable from memory and calldata |
-| Upstream `IUniversalResolver*` | not mirrored | v1 UniversalResolver is deprecated |
+| `IUniversalResolver.sol` consolidates the UniversalResolver interfaces | v1 `IUniversalResolver` + v2 `universalResolver/interfaces/` | v2 extends the v1 base, which is identical at v2's pinned ens-contracts commit |
+| `UNIVERSAL_RESOLVER` in `ENS.sol` | contracts-v2 `UpgradableUniversalResolverProxy` deployment | same address on mainnet and Sepolia |
 
 ## Code conventions
 
