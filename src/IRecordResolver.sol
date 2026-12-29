@@ -14,8 +14,20 @@ import {
 } from "./IResolverProfiles.sol";
 import {IEnhancedAccessControl, Grant} from "./IEnhancedAccessControl.sol";
 
-/// @dev ENSv2 record resolvers.
+/// @dev All ENSv2 record resolver interfaces in one file.
+///
 ///      Source: ensdomains/contracts-v2#post-audit-2 `contracts/src/resolver/`.
+///      `ISharedResolver`: ensdomains/contracts-v2#feat/shared-resolver (PR 421, not merged yet).
+///
+///      Hierarchy:
+///
+///          IRecordResolver (+ IExtendedResolver, IMulticallable, all setter profiles)
+///          ├── IPermissionedResolver (+ IEnhancedAccessControl)
+///          └── ISharedResolver
+
+////////////////////////////////////////////////////////////////////////
+// Base
+////////////////////////////////////////////////////////////////////////
 
 /// @dev Interface selector: `0x00000000` (no functions of its own)
 interface IRecordResolver is
@@ -59,6 +71,71 @@ interface IRecordResolver is
     /// @dev Error selector: `0x7b1c461b`
     error UnsupportedResolverProfile(bytes4 selector);
 }
+
+////////////////////////////////////////////////////////////////////////
+// Shared Resolver
+////////////////////////////////////////////////////////////////////////
+
+/// @notice Interface for a public resolver that respects the ENSv2 registry and uses name-based setters.
+///         DRAFT: from an open contracts-v2 pull request, so it may change before release.
+/// @dev Interface selector: `0xfa89c1e0`
+interface ISharedResolver is IRecordResolver {
+    ////////////////////////////////////////////////////////////////////////
+    // Events
+    ////////////////////////////////////////////////////////////////////////
+
+    /// @notice Authorization for `name` has changed.
+    /// @param recordId The record ID.
+    /// @param owner The owner account.
+    /// @param operator The authorized account.
+    /// @param approved The authorization state.
+    event ApprovalUpdated(uint256 indexed recordId, address indexed owner, address indexed operator, bool approved);
+
+    ////////////////////////////////////////////////////////////////////////
+    // Errors
+    ////////////////////////////////////////////////////////////////////////
+
+    /// @notice Caller cannot modify name.
+    /// @dev Error selector: `0x76652b32`
+    error CannotModifyName(bytes name);
+
+    ////////////////////////////////////////////////////////////////////////
+    // Functions
+    ////////////////////////////////////////////////////////////////////////
+
+    /// @notice Clear all records for `name`.
+    /// @param name The DNS-encoded name.
+    function clear(bytes calldata name) external;
+
+    /// @notice Authorize `operator` for `name`.
+    ///         Use root name to authorize all names.
+    /// @param name The DNS-encoded name.
+    /// @param operator The account to authorize.
+    /// @param approved The authorization state.
+    function approve(bytes calldata name, address operator, bool approved) external;
+
+    /// @notice Check if `operator` is approved by `owner` for `name`.
+    /// @param name The DNS-encoded name.
+    /// @param owner The owner account.
+    /// @param operator The authorized account.
+    /// @return `true` if `operator` is approved.
+    function isApproved(bytes calldata name, address owner, address operator) external view returns (bool);
+
+    /// @notice Determine if `operator` is authorized.
+    /// @param name The name to check.
+    /// @param operator The account requesting authorization.
+    /// @return `true` if authorized.
+    function canModifyName(bytes calldata name, address operator) external view returns (bool);
+
+    /// @notice Find the owner for `name`.
+    /// @param name The DNS-encoded name.
+    /// @return The owner address or null if unowned or not found.
+    function ownerOf(bytes calldata name) external view returns (address);
+}
+
+////////////////////////////////////////////////////////////////////////
+// Permissioned Resolver
+////////////////////////////////////////////////////////////////////////
 
 /// @dev Interface selector: `0x8c2427cc`
 interface IPermissionedResolver is IRecordResolver, IEnhancedAccessControl {

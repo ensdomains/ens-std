@@ -15,8 +15,9 @@ import {IEnhancedAccessControl, IEACGrantInitializable} from "../src/IEnhancedAc
 import {
     IRecordResolver,
     IPermissionedResolver,
-    IPermissionedResolverInitializable
-} from "../src/IPermissionedResolver.sol";
+    IPermissionedResolverInitializable,
+    ISharedResolver
+} from "../src/IRecordResolver.sol";
 import {
     IRegistry,
     IOwnedRegistry,
@@ -77,6 +78,10 @@ contract InterfaceIdsTest is Test {
 
     function test_IPermissionedResolver() external pure {
         assertEq(type(IPermissionedResolver).interfaceId, bytes4(0x8c2427cc));
+    }
+
+    function test_ISharedResolver() external pure {
+        assertEq(type(ISharedResolver).interfaceId, bytes4(0xfa89c1e0));
     }
 
     function test_IPermissionedResolverInitializable() external pure {

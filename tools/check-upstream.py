@@ -25,6 +25,9 @@ WORK = ROOT / ".upstream"
 UPSTREAM = {
     "v1": ("https://github.com/ensdomains/ens-contracts", "e2287fceb943ba06f4cace5c53bb01fa5c7521f1", "contracts"),
     "v2": ("https://github.com/ensdomains/contracts-v2", "b2a640dec5386593b31c848b640f63c20733ab3b", "contracts/src"),
+    # contracts-v2 PR 421 (feat/shared-resolver), not merged: only for ISharedResolver.
+    # Once it merges, bump "v2", map ISharedResolver to "v2", and delete this entry.
+    "v2-pr421": ("https://github.com/ensdomains/contracts-v2", "606cba92257e5a546f7c9c7f75adce85bd9526fb", "contracts/src"),
     # the OpenZeppelin submodule pinned by contracts-v2
     "oz": ("https://github.com/OpenZeppelin/openzeppelin-contracts", "e4f70216d759d8e6a64144a9e1f7bbeed78e7079", "contracts"),
 }
@@ -55,6 +58,7 @@ INTERFACES = {
     **{n: ("v2", f"registry/interfaces/{n}.sol", n) for n in V2_REGISTRY},
     **{n: ("v2", f"resolver/interfaces/setters/{n}.sol", n) for n in V2_SETTERS},
     "IRecordResolver": ("v2", "resolver/interfaces/IRecordResolver.sol", "IRecordResolver"),
+    "ISharedResolver": ("v2-pr421", "resolver/interfaces/ISharedResolver.sol", "ISharedResolver"),
     "IPermissionedResolver": ("v2", "resolver/interfaces/IPermissionedResolver.sol", "IPermissionedResolver"),
     "IPermissionedResolverInitializable": ("v2", "resolver/interfaces/IPermissionedResolverInitializable.sol", "IPermissionedResolverInitializable"),
     "IEnhancedAccessControl": ("v2", "access-control/interfaces/IEnhancedAccessControl.sol", "IEnhancedAccessControl"),
@@ -67,8 +71,10 @@ INTERFACES = {
     "IERC1155MetadataURI": ("oz", "token/ERC1155/extensions/IERC1155MetadataURI.sol", "IERC1155MetadataURI"),
 }
 
-# our library -> upstream library; ABI (errors/events) and constants are compared
+# our library -> upstream library; ABI (errors/events) and constants are compared,
+# including constants declared at file level next to the library
 LIBRARIES = {
+    "ENSIP19": ("v1", "utils/ENSIP19.sol", "ENSIP19"),
     "NameCoder": ("v1", "utils/NameCoder.sol", "NameCoder"),
     "LibResolution": ("v2", "universalResolver/libraries/LibResolution.sol", "LibResolution"),
     "ResolverFeatures": ("v1", "resolvers/ResolverFeatures.sol", "ResolverFeatures"),
@@ -83,12 +89,17 @@ NOT_MIRRORED = {
 }
 
 # constants that exist upstream but are intentionally not copied: "Lib.NAME" -> reason
-SKIP_CONSTANTS = {}
+SKIP_CONSTANTS = {
+    "ENSIP19.SLUG_ETH": "only used by the reverse name functions, which are not mirrored",
+    "ENSIP19.SLUG_DEFAULT": "only used by the reverse name functions, which are not mirrored",
+    "ENSIP19.TLD_REVERSE": "only used by the reverse name functions, which are not mirrored",
+}
 
 # intentional ABI differences: (name, "missing"|"extra", signature) -> reason
 # keep in sync with the "Intentional differences" table in AGENTS.md
 ALLOW_ABI = {
     ("NameCoder", "missing", "function ETH_NODE() view returns (bytes32)"): "ETH_NODE is internal; no external getter",
+    ("ENSIP19", "missing", "error EmptyAddress()"): "only used by reverseName(), which is not mirrored",
 }
 
 
@@ -139,6 +150,11 @@ def constants(text, lib):
     return re.findall(r"^\s*\w+\s+(?:(?:internal|public|private)\s+)?constant\s+(\w+)", body, re.M)
 
 
+def file_constants(text):
+    """Constant names declared at file level (forge fmt and upstream both keep these unindented)."""
+    return re.findall(r"^\w+\s+constant\s+(\w+)", text, re.M)
+
+
 def generate(defs):
     check = WORK / "check"
     check.mkdir(exist_ok=True)
@@ -175,16 +191,31 @@ def generate(defs):
         checks.append(f'        require(type(Ours_{name}).interfaceId == type(Up_{name}).interfaceId, "interfaceId: {name}");')
 
     problems = []
+    skipped = set()
     for name, (key, path, up_name) in LIBRARIES.items():
-        ours_c = set(constants((ROOT / "src" / defs[name][1]).read_text(), name))
-        up_c = set(constants((WORK / src(key, path)).read_text(), up_name))
-        for c in sorted(up_c - ours_c):
-            if f"{name}.{c}" not in SKIP_CONSTANTS:
+        ours_file, up_file = f"ours/{defs[name][1]}", src(key, path)
+        ours_text, up_text = (WORK / ours_file).read_text(), (WORK / up_file).read_text()
+
+        ours_f, up_f = set(file_constants(ours_text)), set(file_constants(up_text))
+        for c in sorted(ours_f & up_f):
+            imports.append(f'import {{{c} as Up_{name}_{c}}} from "{up_file}";')
+            imports.append(f'import {{{c} as Ours_{name}_{c}}} from "{ours_file}";')
+            checks.append(f'        require(Ours_{name}_{c} == Up_{name}_{c}, "constant: {name}.{c}");')
+
+        ours_c, up_c = set(constants(ours_text, name)), set(constants(up_text, up_name))
+        for c in sorted((up_c - ours_c) | (up_f - ours_f)):
+            if f"{name}.{c}" in SKIP_CONSTANTS:
+                skipped.add(f"{name}.{c}")
+            else:
                 problems.append(f"{name}: missing constant {c}")
+        for c in sorted(ours_f - up_f):
+            problems.append(f"{name}: extra constant {c} (not upstream)")
         for c in sorted(ours_c - up_c):
             problems.append(f"{name}: extra constant {c} (not upstream)")
         for c in sorted(ours_c & up_c):
             checks.append(f'        require(Ours_{name}.{c} == Up_{name}.{c}, "constant: {name}.{c}");')
+    for entry in sorted(set(SKIP_CONSTANTS) - skipped):
+        problems.append(f"SKIP_CONSTANTS entry no longer needed: {entry}")
 
     (check / "Check.t.sol").write_text(
         "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.24;\n\n"

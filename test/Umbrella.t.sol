@@ -20,6 +20,8 @@ import {
     IPermissionedResolver,
     PermissionedResolverLib,
     IRegistryV1,
+    ENSIP19,
+    COIN_TYPE_ETH,
     LibIntrospection,
     NameCoder,
     LibResolution,
@@ -51,6 +53,7 @@ contract UmbrellaTest is Test {
                         ^ type(IRegistry).interfaceId ^ type(IPermissionedRegistry).interfaceId
                         ^ type(IPermissionedResolver).interfaceId ^ type(IRegistryV1).interfaceId) != 0
         );
+        assertEq(ENSIP19.chainFromCoinType(COIN_TYPE_ETH), 1);
         assertFalse(LibIntrospection.supportsERC165(address(0)));
     }
 

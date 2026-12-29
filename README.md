@@ -14,6 +14,7 @@ import {ENSV2, LibResolution, NameCoder, IRegistry, ITextResolver} from "ens-std
 | Upstream | Branch | Commit |
 | --- | --- | --- |
 | [ensdomains/contracts-v2](https://github.com/ensdomains/contracts-v2) | `post-audit-2` | `b2a640d` |
+| [ensdomains/contracts-v2#421](https://github.com/ensdomains/contracts-v2/pull/421) (`ISharedResolver` only, **not merged**) | `feat/shared-resolver` | `606cba9` |
 | [ensdomains/ens-contracts](https://github.com/ensdomains/ens-contracts) | `staging` | `e2287fc` |
 | [OpenZeppelin/openzeppelin-contracts](https://github.com/OpenZeppelin/openzeppelin-contracts) | submodule of `contracts-v2` | `e4f7021` |
 
@@ -27,20 +28,21 @@ matches these commits exactly (it also runs in CI). See [AGENTS.md](AGENTS.md) f
 | `ENS.sol` | Umbrella: imports every file below, and declares the deployment addresses (`ENSV1`, `ENSV2_MAINNET`, `ENSV2_SEPOLIA`, `ENSV2()`, `UNIVERSAL_RESOLVER`) |
 | `IResolverProfiles.sol` | Every resolver profile: v1/shared getters (`IAddrResolver`, `IAddressResolver`, `ITextResolver`, `IContentHashResolver`, `IABIResolver`, `IPubkeyResolver`, `INameResolver`, `IInterfaceResolver`, `IDataResolver`, `IDNS*`, …), `IExtendedResolver`, `ICompositeResolver`, `IVerifiableResolver`, `IMulticallable`, `ResolverFeatures`, and v2 name-based setters (`IAddressSetter`, `ITextSetter`, …) |
 | `IRegistry.sol` | Every v2 registry profile: `IRegistry`, `IRegistryEvents`, `IOwnedRegistry`, `ITemporalRegistry`, `ITokenizedRegistry`, `IStandardRegistry`, `IPermissionedRegistry`, `IWrapperRegistry`, `IRegistryURIRenderer`, `IERC1155Singleton`, `RegistryRolesLib` |
-| `IPermissionedResolver.sol` | v2 `IRecordResolver`, `IPermissionedResolver`, initializer, `PermissionedResolverLib` roles |
+| `IRecordResolver.sol` | Every v2 record resolver: `IRecordResolver`, `IPermissionedResolver`, `ISharedResolver` (draft), initializer, `PermissionedResolverLib` roles |
 | `IEnhancedAccessControl.sol` | v2 EAC interface, `Grant`, `EACBaseRolesLib` |
 | `IUniversalResolver.sol` | Every UniversalResolver interface: `IUniversalResolver`, `IUniversalResolverExtended`, `INormalizedUniversalResolver`, `INormalizedUniversalResolverExtended`, `IENSIP15` |
 | `IRegistryV1.sol` | v1 registry (`IRegistryV1`, upstream `ENS`) |
 | `IStandards.sol` | ABI-identical `IERC165`, `IERC1155`, `IERC1155MetadataURI`, `IERC7996` |
 | `NameCoder.sol` | Standalone DNS-encoding library: `encode`/`decode`, `namehash`, `labelhash`, `childhash`, `countCodepoints`, `labelOffsets` cursor (uses `mcopy`) |
 | `LibResolution.sol` | Iterative v2 registry traversal (port of upstream `LibResolution`, formerly `LibRegistry`), `withVersion` (from `LibLabel`), and v1 `findResolver(IRegistryV1, …)` |
+| `ENSIP19.sol` | Coin type helpers: `chainFromCoinType`, `coinTypeFromChain`, `isEVMCoinType`, and `COIN_TYPE_ETH`, `COIN_TYPE_DEFAULT`, `CHAIN_ID_ETH` |
 | `LibIntrospection.sol` | Non-reverting ERC-165 `supportsInterface` / ERC-7996 `supportsFeature` checks |
 
 ## Requirements
 
 | Files | Solidity | EVM |
 | --- | --- | --- |
-| `I*.sol` (interfaces) | `>=0.8.4` | any |
+| `I*.sol` (interfaces), `ENSIP19.sol` | `>=0.8.4` | any |
 | `LibIntrospection.sol` | `>=0.8.13` | any |
 | `NameCoder.sol`, `LibResolution.sol`, `ENS.sol` | `>=0.8.24` | `cancun`+ (`mcopy`) |
 
