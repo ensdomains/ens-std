@@ -20,6 +20,8 @@ import {
     IPermissionedResolver,
     PermissionedResolverLib,
     IRegistryV1,
+    IContractNamer,
+    IContractName,
     EIP3668,
     OffchainLookup,
     ENSIP19,
@@ -55,6 +57,8 @@ contract UmbrellaTest is Test {
                         ^ type(IRegistry).interfaceId ^ type(IPermissionedRegistry).interfaceId
                         ^ type(IPermissionedResolver).interfaceId ^ type(IRegistryV1).interfaceId) != 0
         );
+        assertEq(type(IContractNamer).interfaceId, bytes4(0x6f3ff726));
+        assertEq(type(IContractName).interfaceId, bytes4(0x75d0c0dc));
         assertEq(ENSIP19.chainFromCoinType(COIN_TYPE_ETH), 1);
         assertEq(OffchainLookup.selector, bytes4(0x556f1830));
         EIP3668.Params memory p;

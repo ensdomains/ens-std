@@ -15,6 +15,7 @@ pragma solidity >=0.8.24;
 
 import "./IStandards.sol";
 import "./IResolverProfiles.sol";
+import "./IContractNamer.sol";
 import "./IEnhancedAccessControl.sol";
 import "./IRegistry.sol";
 import "./IRecordResolver.sol";

@@ -29,6 +29,7 @@ matches these commits exactly (it also runs in CI). See [AGENTS.md](AGENTS.md) f
 | `IResolverProfiles.sol` | Every resolver profile: v1/shared getters (`IAddrResolver`, `IAddressResolver`, `ITextResolver`, `IContentHashResolver`, `IABIResolver`, `IPubkeyResolver`, `INameResolver`, `IInterfaceResolver`, `IDataResolver`, `IDNS*`, …), `IExtendedResolver`, `ICompositeResolver`, `IVerifiableResolver`, `IMulticallable`, `ResolverFeatures`, and v2 name-based setters (`IAddressSetter`, `ITextSetter`, …) |
 | `IRegistry.sol` | Every v2 registry profile: `IRegistry`, `IRegistryEvents`, `IOwnedRegistry`, `ITemporalRegistry`, `ITokenizedRegistry`, `IStandardRegistry`, `IPermissionedRegistry`, `IWrapperRegistry`, `IRegistryURIRenderer`, `IERC1155Singleton`, `RegistryRolesLib` |
 | `IRecordResolver.sol` | Every v2 record resolver: `IRecordResolver`, `IPermissionedResolver`, `ISharedResolver` (draft), initializer, `PermissionedResolverLib` roles |
+| `IContractNamer.sol` | For contracts that want a primary name: `IContractNamer` (who may name it) and `IContractName` (the name it claims) |
 | `IEnhancedAccessControl.sol` | v2 EAC interface, `Grant`, `EACBaseRolesLib` |
 | `IUniversalResolver.sol` | Every UniversalResolver interface: `IUniversalResolver`, `IUniversalResolverExtended`, `INormalizedUniversalResolver`, `INormalizedUniversalResolverExtended`, `IENSIP15` |
 | `IRegistryV1.sol` | v1 registry (`IRegistryV1`, upstream `ENS`) |

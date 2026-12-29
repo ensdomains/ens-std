@@ -18,6 +18,7 @@ import {
     IPermissionedResolverInitializable,
     ISharedResolver
 } from "../src/IRecordResolver.sol";
+import {IContractNamer, IContractName} from "../src/IContractNamer.sol";
 import {
     IRegistry,
     IOwnedRegistry,
@@ -26,7 +27,6 @@ import {
     ITokenizedRegistry,
     IStandardRegistry,
     IUnsafeTransferable,
-    IContractNamer,
     IRegistryURIRenderer,
     IPermissionedRegistry,
     IWrapperRegistry,
@@ -114,6 +114,10 @@ contract InterfaceIdsTest is Test {
 
     function test_IUnsafeTransferable() external pure {
         assertEq(type(IUnsafeTransferable).interfaceId, bytes4(0x35aee916));
+    }
+
+    function test_IContractName() external pure {
+        assertEq(type(IContractName).interfaceId, bytes4(0x75d0c0dc));
     }
 
     function test_IContractNamer() external pure {

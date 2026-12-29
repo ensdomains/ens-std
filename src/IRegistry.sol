@@ -2,6 +2,7 @@
 pragma solidity >=0.8.4;
 
 import {IERC1155, IERC1155MetadataURI} from "./IStandards.sol";
+import {IContractNamer} from "./IContractNamer.sol";
 import {IEnhancedAccessControl} from "./IEnhancedAccessControl.sol";
 
 /// @dev All ENSv2 registry profiles in one file.
@@ -251,15 +252,6 @@ interface IUnsafeTransferable {
     /// @param tokenIds Array of token IDs.
     /// @param data Additional calldata passed to receiver hooks.
     function unsafeBatchTransfer(address to, uint256[] calldata tokenIds, bytes calldata data) external;
-}
-
-/// @dev Interface selector: `0x6f3ff726`
-interface IContractNamer {
-    /// @notice Determine if an account is authorized to name this contract.
-    ///         Called by reverse registrars.
-    /// @param namer The address to check.
-    /// @return `true` if authorized.
-    function isContractNamer(address namer) external view returns (bool);
 }
 
 /// @dev Interface selector: `0x6c55e19b`

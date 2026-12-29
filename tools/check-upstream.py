@@ -65,6 +65,7 @@ INTERFACES = {
     "IEACGrantInitializable": ("v2", "access-control/interfaces/IEACGrantInitializable.sol", "IEACGrantInitializable"),
     "IERC1155Singleton": ("v2", "erc1155/interfaces/IERC1155Singleton.sol", "IERC1155Singleton"),
     "IUnsafeTransferable": ("v2", "utils/interfaces/IUnsafeTransferable.sol", "IUnsafeTransferable"),
+    "IContractName": ("v2", "reverse-registrar/interfaces/IContractName.sol", "IContractName"),
     "IContractNamer": ("v2", "reverse-registrar/interfaces/IContractNamer.sol", "IContractNamer"),
     "IERC165": ("oz", "utils/introspection/IERC165.sol", "IERC165"),
     "IERC1155": ("oz", "token/ERC1155/IERC1155.sol", "IERC1155"),
