@@ -34,7 +34,7 @@ The README "Sources" table must list the same commits.
 4. **Differences are explicit.** An upstream constant left out goes in `SKIP_CONSTANTS`. An intentional ABI difference goes in `ALLOW_ABI` in `tools/check-upstream.py` *and* in the table below; the check fails on stale entries.
 5. **New definitions must be mapped.** Every `interface`/`library` in `src/` must appear in `INTERFACES`, `LIBRARIES`, or `NOT_MIRRORED` in `tools/check-upstream.py`, or the check fails.
 6. **Document every interface selector.** Each interface carries `/// @dev Interface selector: \`0x…\``. `test/InterfaceIds.t.sol` asserts each one; add a case when adding an interface.
-7. **Pragmas:** interfaces and `ENSIP19` `>=0.8.4`, `LibIntrospection` `>=0.8.13`, `NameCoder` / `LibResolution` / `ENS.sol` `>=0.8.24` (they use `mcopy`, EVM `cancun`+). Don't raise a floor without a reason.
+7. **Pragmas:** interfaces, `EIP3668` and `ENSIP19` `>=0.8.4`, `LibIntrospection` `>=0.8.13`, `NameCoder` / `LibResolution` / `ENS.sol` `>=0.8.24` (they use `mcopy`, EVM `cancun`+). Don't raise a floor without a reason.
 8. **Provenance comments** name the upstream as `repo#branch path`, e.g. `ensdomains/contracts-v2#post-audit-2 \`contracts/src/...\``. Never write `@branch` in NatSpec: the compiler parses it as a tag.
 
 ## Intentional differences from upstream

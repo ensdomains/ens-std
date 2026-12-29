@@ -35,6 +35,7 @@ matches these commits exactly (it also runs in CI). See [AGENTS.md](AGENTS.md) f
 | `IStandards.sol` | ABI-identical `IERC165`, `IERC1155`, `IERC1155MetadataURI`, `IERC7996` |
 | `NameCoder.sol` | Standalone DNS-encoding library: `encode`/`decode`, `namehash`, `labelhash`, `childhash`, `countCodepoints`, `labelOffsets` cursor (uses `mcopy`) |
 | `LibResolution.sol` | Iterative v2 registry traversal (port of upstream `LibResolution`, formerly `LibRegistry`), `withVersion` (from `LibLabel`), and v1 `findResolver(IRegistryV1, …)` |
+| `EIP3668.sol` | CCIP Read: the `OffchainLookup` error and `EIP3668.decode()` |
 | `ENSIP19.sol` | Coin type helpers: `chainFromCoinType`, `coinTypeFromChain`, `isEVMCoinType`, and `COIN_TYPE_ETH`, `COIN_TYPE_DEFAULT`, `CHAIN_ID_ETH` |
 | `LibIntrospection.sol` | Non-reverting ERC-165 `supportsInterface` / ERC-7996 `supportsFeature` checks |
 
@@ -42,7 +43,7 @@ matches these commits exactly (it also runs in CI). See [AGENTS.md](AGENTS.md) f
 
 | Files | Solidity | EVM |
 | --- | --- | --- |
-| `I*.sol` (interfaces), `ENSIP19.sol` | `>=0.8.4` | any |
+| `I*.sol` (interfaces), `EIP3668.sol`, `ENSIP19.sol` | `>=0.8.4` | any |
 | `LibIntrospection.sol` | `>=0.8.13` | any |
 | `NameCoder.sol`, `LibResolution.sol`, `ENS.sol` | `>=0.8.24` | `cancun`+ (`mcopy`) |
 

@@ -6,7 +6,7 @@ pragma solidity >=0.8.24;
 ///     import {ENSV2, LibResolution, NameCoder, IRegistry, ITextResolver} from "ens-std/ENS.sol";
 ///
 ///      Import individual files instead to target an older compiler:
-///      interfaces and `ENSIP19` need `>=0.8.4`, `LibIntrospection` needs `>=0.8.13`,
+///      interfaces, `EIP3668` and `ENSIP19` need `>=0.8.4`, `LibIntrospection` needs `>=0.8.13`,
 ///      and `NameCoder` / `LibResolution` need `>=0.8.24` with EVM `cancun` or later (`mcopy`).
 ///
 ///      Also declares the deployment addresses (`ENSV1`, `ENSV2_MAINNET`, `ENSV2_SEPOLIA`, `ENSV2()`,
@@ -20,6 +20,7 @@ import "./IRegistry.sol";
 import "./IRecordResolver.sol";
 import "./IRegistryV1.sol";
 import "./IUniversalResolver.sol";
+import "./EIP3668.sol";
 import "./ENSIP19.sol";
 import "./LibIntrospection.sol";
 import "./NameCoder.sol";

@@ -72,8 +72,9 @@ INTERFACES = {
 }
 
 # our library -> upstream library; ABI (errors/events) and constants are compared,
-# including constants declared at file level next to the library
+# including constants and errors declared at file level next to the library
 LIBRARIES = {
+    "EIP3668": ("v1", "ccipRead/EIP3668.sol", "EIP3668"),
     "ENSIP19": ("v1", "utils/ENSIP19.sol", "ENSIP19"),
     "NameCoder": ("v1", "utils/NameCoder.sol", "NameCoder"),
     "LibResolution": ("v2", "universalResolver/libraries/LibResolution.sol", "LibResolution"),
@@ -155,6 +156,14 @@ def file_constants(text):
     return re.findall(r"^\w+\s+constant\s+(\w+)", text, re.M)
 
 
+def file_errors(text):
+    """Normalized `error` declarations at file level, which no contract ABI contains."""
+    return {
+        f"error {name}({', '.join(' '.join(p.split()) for p in params.split(','))})"
+        for name, params in re.findall(r"^error\s+(\w+)\s*\(([^)]*)\)\s*;", text, re.M)
+    }
+
+
 def generate(defs):
     check = WORK / "check"
     check.mkdir(exist_ok=True)
@@ -195,6 +204,10 @@ def generate(defs):
     for name, (key, path, up_name) in LIBRARIES.items():
         ours_file, up_file = f"ours/{defs[name][1]}", src(key, path)
         ours_text, up_text = (WORK / ours_file).read_text(), (WORK / up_file).read_text()
+
+        ours_e, up_e = file_errors(ours_text), file_errors(up_text)
+        problems += [f"{name}: missing  {e} (file level)" for e in sorted(up_e - ours_e)]
+        problems += [f"{name}: extra    {e} (file level)" for e in sorted(ours_e - up_e)]
 
         ours_f, up_f = set(file_constants(ours_text)), set(file_constants(up_text))
         for c in sorted(ours_f & up_f):

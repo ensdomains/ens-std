@@ -20,6 +20,8 @@ import {
     IPermissionedResolver,
     PermissionedResolverLib,
     IRegistryV1,
+    EIP3668,
+    OffchainLookup,
     ENSIP19,
     COIN_TYPE_ETH,
     LibIntrospection,
@@ -54,6 +56,9 @@ contract UmbrellaTest is Test {
                         ^ type(IPermissionedResolver).interfaceId ^ type(IRegistryV1).interfaceId) != 0
         );
         assertEq(ENSIP19.chainFromCoinType(COIN_TYPE_ETH), 1);
+        assertEq(OffchainLookup.selector, bytes4(0x556f1830));
+        EIP3668.Params memory p;
+        assertEq(p.sender, address(0));
         assertFalse(LibIntrospection.supportsERC165(address(0)));
     }
 
